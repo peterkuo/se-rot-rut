@@ -1,8 +1,8 @@
 'use strict';
 
-// Adapt this guard when replacing the counter. Preserve any work in progress.
+// Guard update reload when an undoable action or active state blocks safe reload.
 function canApplyUpdate() {
-  return count === 0;
+  return typeof isUpdateBusy === 'function' ? !isUpdateBusy() : true;
 }
 
 const fromWebApps = (typeof window !== 'undefined' && window.__fromWebApps === true) ||

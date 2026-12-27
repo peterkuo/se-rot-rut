@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,84 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A)-class SE-only sv + en languages, complete labels and primary language fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['en', 'sv']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field], lang + ' ' + field);
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['sv-SE', 'en-US']), 'sv');
+  assert.equal(detectLanguage(['en-GB', 'sv']), 'en');
+  assert.equal(detectLanguage(['pl-PL', 'sv']), 'en');
+  assert.equal(detectLanguage(['zh-TW', 'sv']), 'en');
+  assert.equal(detectLanguage([], 'sv-SE'), 'sv');
+});
+
+test('LAW_META, Date.UTC helpers and ROT/RUT zero-drift integer ore calculations', () => {
+  assert.equal(calc.LAW_META.region, 'SE');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.equal(calc.LAW_META.authority, 'Skatteverket');
+  assert.ok(calc.LAW_META.effectiveFrom && calc.LAW_META.reviewDue && calc.LAW_META.officialUrl);
+
+  // Date.UTC checks
+  assert.equal(calc.isLawReviewDue(Date.UTC(2026, 11, 31)), false);
+  assert.equal(calc.isLawReviewDue(Date.UTC(2027, 0, 1)), true);
+  assert.equal(calc.isTempRot50Date('2025-05-11'), false);
+  assert.equal(calc.isTempRot50Date('2025-05-12'), true);
+  assert.equal(calc.isTempRot50Date('2025-12-31'), true);
+  assert.equal(calc.isTempRot50Date('2026-01-01'), false);
+  assert.equal(calc.parseIsoDateUtc('2025-02-30'), null);
+
+  // Standard ROT 30%: 40,000 labour + 10,000 material
+  const rotStd = calc.calculateRotRut({ type: 'rot', persons: 1, labourSek: 40000, materialSek: 10000 });
+  assert.equal(rotStd.ratePct, 30);
+  assert.equal(rotStd.deductionOre, 1_200_000);
+  assert.equal(rotStd.customerPaysOre, 3_800_000);
+  assert.equal(rotStd.customerPaysOre + rotStd.deductionOre, rotStd.grossTotalOre);
+
+  // RUT 50%
+  const rutStd = calc.calculateRotRut({ type: 'rut', persons: 1, labourSek: 40000, materialSek: 0 });
+  assert.equal(rutStd.ratePct, 50);
+  assert.equal(rutStd.deductionOre, 2_000_000);
+  assert.equal(rutStd.customerPaysOre, 2_000_000);
+  assert.equal(rutStd.customerPaysOre + rutStd.deductionOre, rutStd.grossTotalOre);
+
+  // Temporary 2025 50% ROT
+  const rotTemp = calc.calculateRotRut({ type: 'rot', persons: 1, labourSek: 40000, tempRot50: true });
+  assert.equal(rotTemp.ratePct, 50);
+  assert.equal(rotTemp.deductionOre, 2_000_000);
+
+  // ROT 50k sub-cap + combined 75k cap interaction
+  const rotCapped = calc.calculateRotRut({ type: 'rot', persons: 1, labourSek: 200000 });
+  assert.equal(rotCapped.deductionOre, 5_000_000);
+  assert.equal(rotCapped.capLimited, true);
+  assert.equal(rotCapped.limitReason, 'rot_subcap');
+
+  const combinedCapped = calc.calculateRotRut({
+    type: 'rot', persons: 1, labourSek: 100000, priorRotSek: 20000, priorRutSek: 40000
+  });
+  assert.equal(combinedCapped.deductionOre, 1_500_000); // 75k - 60k = 15k left
+  assert.equal(combinedCapped.capLimited, true);
+  assert.equal(combinedCapped.limitReason, 'combined_cap');
+
+  // 2 persons with odd öre split conservation
+  const splitOdd = calc.calculateRotRut({ type: 'rot', persons: 2, labourSek: 101.01 });
+  assert.equal(splitOdd.personSharesOre[0] + splitOdd.personSharesOre[1], splitOdd.deductionOre);
+  assert.equal(splitOdd.customerPaysOre + splitOdd.deductionOre, splitOdd.grossTotalOre);
+
+  // Excl. 25% VAT conversion
+  const exclVat = calc.calculateRotRut({ type: 'rot', vatMode: 'excl', labourSek: 40000, materialSek: 8000 });
+  assert.equal(exclVat.labourInclOre, 5_000_000);
+  assert.equal(exclVat.materialInclOre, 1_000_000);
+  assert.equal(exclVat.deductionOre, 1_500_000);
+  assert.equal(exclVat.customerPaysOre + exclVat.deductionOre, exclVat.grossTotalOre);
+
+  // Zero / negative / NaN guards
+  const zeroRes = calc.calculateRotRut({ labourSek: -500, materialSek: NaN });
+  assert.equal(zeroRes.grossTotalOre, 0);
+  assert.equal(zeroRes.deductionOre, 0);
+  assert.equal(zeroRes.customerPaysOre, 0);
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +175,7 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -180,7 +246,7 @@ test('only a click checks for updates and work in progress prevents a reload', a
       port.postMessage(10);
     }};
     const navigator = {standalone:true,serviceWorker:{controller:active,register:async () => ({}), ready:Promise.resolve({active})}};
-    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', count:busy ? 1 : 0,
+    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', isUpdateBusy:() => busy,
       matchLanguage:() => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
       location:{protocol:'https:', search:'', reload:() => reloads++}});
     assert.equal(hint.dataset.text,'updates');
@@ -202,7 +268,7 @@ test('reserve extra space below the top inset', () => {
 
 test('localized public directory names', t => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
+  assert.equal(Object.keys(names).length, 18);
   if (Object.values(names).every(name => name === '')) {
     return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
   }

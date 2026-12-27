@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="SE">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="se-rot-rut — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Calculate Swedish Skatteverket ROT (30%, max 50,000 SEK/person) and RUT (50%, max 75,000 SEK/person combined) invoice deductions offline.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="se-rot-rut">
-  <meta property="og:description" content="se-rot-rut — a simple offline counter for phones, tablets and desktops.">
-  <title>se-rot-rut</title>
+  <meta property="og:title" content="SE ROT &amp; RUT Tax Deduction">
+  <meta property="og:description" content="Swedish Skatteverket ROT (30%, max 50k) &amp; RUT (50%, max 75k combined) invoice deduction calculator. 100% local and offline.">
+  <title>SE ROT &amp; RUT Tax Deduction</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -25,28 +26,282 @@
 </head>
 <body>
   <main>
-    <header>
-      <strong dir="ltr">se-rot-rut</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appTitle">SE ROT &amp; RUT</strong>
+        <span class="region-pill" dir="ltr" data-text="regionBadge">SE</span>
+        <small class="meta-ver" dir="ltr"><span id="version"></span><span class="beta-tag">· Beta</span><span class="byline">by TaiOne</span></small>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Rules" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
+      <svg class="banner-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 20h20L12 3zm0 6v5m0 3.5h.01"/></svg>
+      <span data-text="lawReviewBanner">Tax year review due — verify current Skatteverket ROT/RUT rates and caps before filing.</span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelCalc" data-text="tabCalc">Calculator</button>
+      <button id="tabQuota" type="button" role="tab" aria-selected="false" aria-controls="panelQuota" data-text="tabQuota">Cap &amp; Print</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelCalc" class="panel left-col is-active" aria-labelledby="tabCalc">
+        <div id="mobileLiveStrip" class="mobile-live-strip" aria-live="polite">
+          <div class="mls-main">
+            <span class="mls-label" data-text="mobileHeroLabel">Customer pays</span>
+            <strong id="mobileCustomerPays" class="tabular" dir="ltr">0 kr</strong>
+          </div>
+          <div class="mls-meta tabular">
+            <span id="mobileDeductionChip" class="mls-chip" dir="ltr">−0 kr</span>
+            <span class="mls-cap"><span data-text="mobileLeftLabel">Cap left</span>: <strong id="mobileCapLeft" dir="ltr">75 000 kr</strong></span>
+          </div>
+        </div>
+
+        <div class="card inputs-card">
+          <div class="field">
+            <span class="label" data-text="typeLabel">Deduction type</span>
+            <div class="seg-grid-2" role="group" aria-label="Deduction type">
+              <button id="typeRotBtn" type="button" class="seg-card-btn" aria-pressed="true">
+                <strong id="typeRotTitle" data-text="typeRotTitle">ROT 30%</strong>
+                <small data-text="typeRotSub">Renovation · max 50k/pers</small>
+              </button>
+              <button id="typeRutBtn" type="button" class="seg-card-btn" aria-pressed="false">
+                <strong data-text="typeRutTitle">RUT 50%</strong>
+                <small data-text="typeRutSub">Household · max 75k/pers</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="personsLabel">Applicants (delägare)</span>
+            <div class="seg-grid-2" role="group" aria-label="Applicants">
+              <button id="persons1Btn" type="button" class="seg-btn" aria-pressed="true" data-text="persons1">1 person (50k / 75k)</button>
+              <button id="persons2Btn" type="button" class="seg-btn" aria-pressed="false" data-text="persons2">2 persons (100k / 150k)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="labourInput" class="label" data-text="labourLabel">Labour cost (SEK)</label>
+              <div class="vat-pills" role="group" aria-label="VAT mode">
+                <button id="vatInclBtn" type="button" class="pill-btn" aria-pressed="true" data-text="vatIncl">Incl. 25% VAT</button>
+                <button id="vatExclBtn" type="button" class="pill-btn" aria-pressed="false" data-text="vatExcl">Excl. 25% VAT</button>
+              </div>
+            </div>
+            <div class="input-box">
+              <input id="labourInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="40000" placeholder="0">
+              <span class="unit-suffix" dir="ltr">SEK</span>
+            </div>
+            <div class="preset-row" role="group" aria-label="Quick labour amounts">
+              <button type="button" class="preset-btn" data-preset="15000">15k</button>
+              <button type="button" class="preset-btn" data-preset="30000">30k</button>
+              <button type="button" class="preset-btn" data-preset="50000">50k</button>
+              <button type="button" class="preset-btn" data-preset="100000">100k</button>
+              <button type="button" class="preset-btn" data-preset="150000">150k</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="materialInput" class="label" data-text="materialLabel">Materials &amp; travel (SEK, 0% deduction)</label>
+            <div class="input-box">
+              <input id="materialInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="10000" placeholder="0">
+              <span class="unit-suffix" dir="ltr">SEK</span>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="priorTitle">Already used this calendar year (SEK)</span>
+            <div class="prior-grid">
+              <label class="sub-field">
+                <span data-text="priorRotLabel">Used ROT this year</span>
+                <div class="input-box">
+                  <input id="priorRotInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <span class="unit-suffix" dir="ltr">kr</span>
+                </div>
+              </label>
+              <label class="sub-field">
+                <span data-text="priorRutLabel">Used RUT this year</span>
+                <div class="input-box">
+                  <input id="priorRutInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <span class="unit-suffix" dir="ltr">kr</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <details id="extraDetails" class="extra-details">
+            <summary data-text="extraSummary">2025 temp 50% rule &amp; optional A4 invoice details</summary>
+            <div class="extra-body">
+              <label class="check-row">
+                <input id="tempRot50Toggle" type="checkbox">
+                <span data-text="tempRot50Label">Apply 2025 temporary 50% ROT (paid 12 May – 31 Dec 2025)</span>
+              </label>
+
+              <div class="extra-grid">
+                <label class="sub-field">
+                  <span data-text="paymentDateLabel">Payment date (determines tax year)</span>
+                  <input id="paymentDateInput" type="date" size="1" dir="ltr">
+                </label>
+                <label class="sub-field">
+                  <span data-text="invoiceRefLabel">Invoice / Offer ref (optional)</span>
+                  <input id="invoiceRefInput" type="text" autocomplete="off" size="1">
+                </label>
+                <label class="sub-field">
+                  <span data-text="contractorLabel">Contractor / Company (optional)</span>
+                  <input id="contractorInput" type="text" autocomplete="organization" size="1">
+                </label>
+                <label class="sub-field">
+                  <span data-text="customerLabel">Customer name (optional)</span>
+                  <input id="customerInput" type="text" autocomplete="off" size="1">
+                </label>
+                <label class="sub-field span-2">
+                  <span data-text="propertyLabel">Property ID / Brf (optional)</span>
+                  <input id="propertyInput" type="text" autocomplete="off" size="1">
+                </label>
+              </div>
+              <p id="tempDateHint" class="hint-note" data-text="tempDateHint" hidden></p>
+            </div>
+          </details>
+
+          <div class="action-row-2">
+            <button id="loadSampleBtn" type="button" class="btn-secondary" data-text="loadSample">Load sample</button>
+            <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="panelQuota" class="panel right-col" aria-labelledby="tabQuota">
+        <div class="card result-card" aria-live="polite">
+          <div class="result-head">
+            <span class="label" data-text="heroLabel">Customer pays</span>
+            <span id="ratePill" class="rate-pill" dir="ltr">ROT 30%</span>
+          </div>
+
+          <output id="heroCustomerPays" class="hero-output tabular" dir="ltr">38 000 kr</output>
+          <div id="heroDeductionBadge" class="deduction-badge tabular" dir="ltr">ROT deduction (30%): −12 000 kr</div>
+          <p id="heroSubNote" class="hero-subnote tabular" hidden></p>
+
+          <div class="breakdown-grid">
+            <div class="bd-cell">
+              <span data-text="bdGross">Gross invoice</span>
+              <strong id="bdGrossVal" class="tabular" dir="ltr">50 000 kr</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdDeduction">Skatteverket pays</span>
+              <strong id="bdDedVal" class="tabular accent-ink" dir="ltr">12 000 kr</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdCustomer">Customer pays</span>
+              <strong id="bdCustVal" class="tabular" dir="ltr">38 000 kr</strong>
+            </div>
+          </div>
+
+          <div class="caps-block">
+            <h2 class="caps-title" data-text="capSectionTitle">Annual cap headroom</h2>
+
+            <div class="meter-row">
+              <div class="meter-top">
+                <span data-text="capCombinedLabel">Combined ROT + RUT</span>
+                <span id="capCombinedMeta" class="tabular" dir="ltr">12 000 / 75 000 kr</span>
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <div id="capCombinedPriorBar" class="bar-prior"></div>
+                <div id="capCombinedCurBar" class="bar-current"></div>
+              </div>
+              <small id="capCombinedRem" class="meter-sub tabular" dir="ltr"></small>
+            </div>
+
+            <div id="capRotRow" class="meter-row">
+              <div class="meter-top">
+                <span data-text="capRotLabel">ROT sub-cap</span>
+                <span id="capRotMeta" class="tabular" dir="ltr">12 000 / 50 000 kr</span>
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <div id="capRotPriorBar" class="bar-prior"></div>
+                <div id="capRotCurBar" class="bar-current"></div>
+              </div>
+              <small id="capRotRem" class="meter-sub tabular" dir="ltr"></small>
+            </div>
+
+            <p id="capWarning" class="cap-warning" role="status" hidden></p>
+          </div>
+
+          <div class="action-row-2">
+            <button id="copySummaryBtn" type="button" class="btn-secondary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copySummary">Copy summary</span>
+            </button>
+            <button id="printBtn" type="button" class="btn-primary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+              <span data-text="printPdf">Print / A4 PDF</span>
+            </button>
+          </div>
+
+          <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort">Local estimate only (Sweden Skatteverket 2025–2026 rules). Not official tax or legal advice.</p>
+        </div>
+      </section>
+    </div>
   </main>
+
+  <article id="printSheet" class="print-sheet" aria-label="ROT / RUT A4 Specification">
+    <div class="print-head">
+      <div>
+        <h1 data-text="printTitle">ROT / RUT INVOICE SPECIFICATION</h1>
+        <p data-text="printSub">Fakturaunderlag · Sweden (Skatteverket 2025–2026)</p>
+      </div>
+      <div class="print-badge" dir="ltr">SE · ROT / RUT</div>
+    </div>
+
+    <dl id="printMetaList" class="print-meta"></dl>
+
+    <table class="print-table tabular">
+      <thead>
+        <tr>
+          <th data-text="printColItem">Item</th>
+          <th class="num" data-text="printColExcl">Excl. VAT</th>
+          <th class="num" data-text="printColVat">VAT (25%)</th>
+          <th class="num" data-text="printColIncl">Incl. VAT</th>
+        </tr>
+      </thead>
+      <tbody id="printBody"></tbody>
+    </table>
+
+    <p id="printSplitNote" class="print-split" hidden></p>
+    <p class="print-footer" data-text="printFooterNote"></p>
+  </article>
+
   <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
+
+    <div class="dialog-top-controls">
+      <label class="lang-row">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+      <button id="share" type="button" data-text="share">Share</button>
     </div>
-    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">Sweden ROT &amp; RUT Rules (2025–2026)</h3>
+      <p data-text="rulesBody1"></p>
+      <p data-text="rulesBody2"></p>
+      <p class="official-ref" data-text="rulesOfficialLabel"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+      <button id="resetAllBtn" type="button" class="btn-danger-ghost" data-text="resetAll">Clear all saved data</button>
+      <div id="dialogUndoRow" class="dialog-undo-row" role="status" hidden>
+        <span data-text="clearedAll">All saved data cleared.</span>
+        <button id="dialogUndoBtn" type="button" class="btn-secondary" data-text="undo">Undo</button>
+      </div>
+    </section>
+
     <!-- web:install -->
     <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
     <p data-text="browserUpdates"></p>
@@ -68,15 +323,20 @@
     <h3>Android</h3>
     <p data-text="installAndroid"></p>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
         <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
-        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=se-rot-rut&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=se-rot-rut&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Problem / suggestion / wish</a>
         <a href="./LICENSE" dir="ltr">© 2026 TaiOne · MIT License</a>
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>

@@ -22,4 +22,7 @@
 
 ## 本專案特有需求
 
-由接手 AI 依需求填入。
+- **地區分類與法規範圍**：本 App 屬 **(A) 類硬法規地區限定**（`data-region="SE"`，瑞典 Skatteverket ROT 30% / RUT 50% 退稅與年度 50k / 75k SEK 上限試算）。
+- **Beta 雙語政策**：目前為 `v001 · Beta`，介面支援雙語 `[sv, en]`（首選不支援時一律回退 `en`，`#language` 依 R127 收折進「？」頂端）；摘除 `Beta` 轉正式版前必依 `languages.md` 補齊全 18 語系 UI 與 `PERSONA-QA` 驗收。
+- **純邏輯與法規常數**：`calc.js` 導出標準 `LAW_META` 並以整數 öre 運算（1 SEK = 100 öre）、日期以 `Date.UTC()` 處理；過 `reviewDue` 顯示低調黃色警示條但保持開放試算。
+- **公開清單與原始碼**：英文顯示名稱 `SE ROT & RUT Tax Deduction`（中文：瑞典家裝 ROT 與家政 RUT 退稅）；`tools/directory-names.json` 已填齊全部 18 語系在地名稱。

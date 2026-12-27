@@ -1,7 +1,7 @@
 # se-rot-rut 專案知識庫
 
-> 最後壓縮日期：待初次整理
-> 本檔為 `se-rot-rut` 專案專屬知識（純標準 Markdown、隨專案 Git 保存，換任何 AI 皆可無痛接手；壓縮後建議 ≤ 150 行，不抄錄全域共通規範）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
+> 最後壓縮日期：2026-12-27
+> 本檔為 `se-rot-rut` 專案專屬知識（純標準 Markdown、隨專案 Git 保存，換任何 AI 皆可無痛接手；壓縮後建議 ≤ 150 行）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
 
 ## ⚠️ 待裁決衝突／待確認是否過時
 
@@ -12,31 +12,35 @@
 > 僅在使用者明確拍板後才可增修或廢止；壓縮時不得自動刪除或改寫。任何 AI 接手前必先完整閱讀此區。
 
 ### 專案願景與「為什麼要做」
-- （用一句話寫明本專案的核心價值與存在理由）
+- 為瑞典房主與承包商（hantverkare / städfirma）提供 100% 本機離線、零上傳的 Skatteverket ROT（30%，每人年上限 50k SEK）與 RUT（50%，每人年合併上限 75k SEK）發票扣抵試算與 A4 Fakturaunderlag 單據工具。
 
 ### 🏛️ 不可動憲法原則
-- （待本專案確立不可妥協的核心原則後補入）
+- 嚴守 `(A)` 類硬法規地區限定規格（`data-region="SE"`、`LAW_META`、過 `reviewDue` 顯示低調黃條但保持開放試算、結果區與「？」齊備免責三要素）。
+- 所有金額運算一律採整數 öre（`1 SEK = 100 öre`），確保 `customerPaysOre + deductionOre === grossTotalOre` 零尾差守恆；所有日期／期間比對一律使用 `Date.UTC()` 免疫 DST 誤差。
+- 零上傳隱私底線：承包商、客戶、物件編號欄位全部選填且只存本機 `localStorage`，分享鈕（收進「？」頂端）只分享純淨網址。
 
 ### 🗣️ 真人關鍵原話摘錄（原汁原味保留，公開專案不含個資）
-- （範例：`YYYY-MM-DD`：「使用者針對產品定位、品味或底線的原話」）
+- `2026-12-27`（跨專案最高原則）：「真人比評審團更貴。減少真人的介入」——出廠前必先完成硬防線全綠 ⇄ 獨立唯讀評審團 2.1 ≥ 90 分閉環。
 
 ## 💡 第二層：給人看的技術真相與決策依據（消滅 AI 黑盒）
 
-> 專門用白話記錄「AI 知道、但真人未必清楚」的平台限制、隱藏假設、技術取捨代價與未來升級選項，供使用者隨時據以下決定。
-
-- （範例：`YYYY-MM-DD`｜平台限制／取捨主題｜白話說明影響與代價｜未來可選方案）
+- **2025 臨時 50% ROT 例外處理**：瑞典於 2025-05-12 至 2025-12-31 付款案件曾實施臨時 50% ROT，2026 年起恢復標準 30% ROT；因此預設採標準 30% ROT，並將臨時 50% 開關與付款日期收折於 `#extraDetails`（當選擇 2025-05-12～2025-12-31 付款日時雙向同步切換）。
+- **2 人共同申報（delägare）口徑**：`persons = 2` 時合併年上限為 100k ROT / 150k 合計，系統假設兩位申請人共享輸入的「本年度已用總額」，並將本次可扣抵額採整數餘數分配（`Math.floor(d / 2)` 與 `d - p1`）均分兩人。
+- **Beta 雙語與轉正條件**：Beta 期僅開放 `[sv, en]`（不支援語言嚴格回退 `en`），但 `tools/directory-names.json` 已齊備全部 18 語系名稱；摘除 `Beta` 轉正式版前須補齊全 18 語系 UI 與 `PERSONA-QA`。
 
 ## ⭐ 第三層：核心決策與踩坑解法（按重要度排序）
 
 ### 關鍵決策（為何這樣做）
-- （範例：`YYYY-MM-DD`｜主題｜結論與理由｜捨棄方案）
+- **2026-12-27｜手機結果曝光與雙分頁取捨**：手機 `390×844` 採兩語意分頁（`Calculator` / `Cap & Print`）並於輸入分頁頂部放置 `#mobileLiveStrip` 即時戰報條，兼顧零盲調體感與 `shRatio ≤ 1.11`。
+- **2026-12-27｜`offline.html` 外連白名單與法規連結**：`tools/verify.mjs` 嚴格禁止 `offline.html` 出現非 `webApps/` 之外連 `<a href>`，因此 Skatteverket 網址僅存放於 `calc.js` 的 `LAW_META.officialUrl`，畫面中以純文字標註官方來源 `skatteverket.se`。
 
 ### 踩坑與解法（防重踩）
-- （範例：`YYYY-MM-DD`｜現象｜根因與解法｜選填單向提煉標籤 `[promote:family]` 或 `[promote:global]`）
+- **2026-12-27｜`<dialog>` `showModal()` 內觸發外部 `#toast` Undo 遭 `inert` 鎖死（R144）**：於「？」彈窗內點擊 `#resetAllBtn` 若喚起外部 `#toast` 的 `#undoBtn`，會因 `showModal()` 將彈窗外元素設為 `inert` 而無法點擊；改用彈窗內置 `#dialogUndoRow` / `#dialogUndoBtn` 並於 `close` 事件清理。
+- **2026-12-27｜`site.js` 範本更新守衛殘留 `count === 0`**：替換計數器範本後若忘記更新 `site.js` 的 `canApplyUpdate()`，獨立安裝版更新時會拋 `ReferenceError`；已改為 `isUpdateBusy()` 並於 `verify.mjs` 同步驗證。
 
 ### 🚫 故意不做／已否決方案（Anti-Patterns）
-- （範例：`YYYY-MM-DD`｜刻意不做／已否決的做法｜一句原因，防止後續 AI 重複提議或重踩）
+- 2026-12-27｜不在主頁或發票明細中要求輸入瑞典個人身分證號（Personnummer），避免個資與隱私風險，亦不做線上 Skatteverket API 查詢以維持 100% 離線與零外部依賴。
 
 ## 📥 第四層：近期討論收件區（待壓縮）
 
-> 日常討論拍板、解坑、換題、收尾或點名記錄時自動追加於此；滿 10 則、超過 180 行、滿 30 天或里程碑完成時壓縮上移並清空。跨案有價值者加 `[promote:family]` 或 `[promote:global]` 供 `knowledge-check.mjs` 自動彙總。
+（目前無未壓縮項目）
