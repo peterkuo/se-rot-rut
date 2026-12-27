@@ -51,3 +51,11 @@
 - **預覽編號**：以 `node tools/prepare-preview.mjs` 產製 `v001` 與 `offline.html`。
 - **歷史版本**：首發 `v001`，`history/index.json` 為空陣列，`tools/blocked-versions.json` 為空陣列。
 - **正式站瀏覽統計**：限 `https://peterkuo.github.io/webApps/` → `/se-rot-rut/`（`site.js` 已由 `verify.mjs` 驗證參數隔離）。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T15:32:35.359Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/se-rot-rut（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/se-rot-rut/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs se-rot-rut --sync --queue` 投遞至 `webApps` 待合批收錄。
