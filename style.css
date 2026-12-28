@@ -952,3 +952,7 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+
+.amount-error {color:#962715;line-height:1.5}
+input[aria-invalid="true"] {outline:2px solid #962715}
+#printSheet[hidden] {display:none !important}

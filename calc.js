@@ -52,6 +52,18 @@ function isLawReviewDue(nowMs = Date.now()) {
   return Number.isFinite(nowMs) && nowMs >= dueTs;
 }
 
+function parseAmountInput(raw, max = MAX_SEK) {
+  // A sign or an ambiguous grouping must never be dropped from the amount.
+  const text = String(raw ?? '').trim().replace(/^(?:SEK|kr)\s*|\s*(?:SEK|kr)$/i, '')
+    .replace(/[\u00a0\u202f]/g, ' ');
+  const match = /^([0-9]+|[0-9]{1,3}(?: [0-9]{3})+)(?:[,.]([0-9]{1,2}))?$/.exec(text)
+    || /^([0-9]{1,3}(?:,[0-9]{3})+)[.]([0-9]{1,2})$/.exec(text)
+    || /^([0-9]{1,3}(?:[.][0-9]{3})+),([0-9]{1,2})$/.exec(text);
+  if (!match) return null;
+  const ore = Number(match[1].replace(/[ ,.]/g, '')) * 100 + Number((match[2] || '').padEnd(2,'0'));
+  return ore <= max * 100 ? ore / 100 : null;
+}
+
 function clampSekToOre(val, fallbackSek = 0, maxSek = MAX_SEK) {
   const n = Number(val);
   if (!Number.isFinite(n)) return Math.round(fallbackSek * ORE_PER_SEK);
@@ -221,6 +233,7 @@ if (typeof module !== 'undefined') {
     parseIsoDateUtc,
     isTempRot50Date,
     isLawReviewDue,
+    parseAmountInput,
     clampSekToOre,
     normalizeConfig,
     calculateRotRut

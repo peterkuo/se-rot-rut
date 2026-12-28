@@ -59,3 +59,7 @@
 - **正式網址**：https://peterkuo.github.io/se-rot-rut/
 - **發布版號**：v001
 - **公關佇列**：已透過 `publish-app.mjs se-rot-rut --sync --queue` 投遞至 `webApps` 待合批收錄。
+
+## v002
+
+負號、錯誤格式及超限保留草稿並停止結果、列印及複製。既有已轉成正額的舊稿無法回推。

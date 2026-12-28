@@ -966,6 +966,10 @@ footer {
     scroll-behavior: auto !important;
   }
 }
+
+.amount-error {color:#962715;line-height:1.5}
+input[aria-invalid="true"] {outline:2px solid #962715}
+#printSheet[hidden] {display:none !important}
 </style>
 </head>
 <body>
@@ -1034,9 +1038,10 @@ footer {
               </div>
             </div>
             <div class="input-box">
-              <input id="labourInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="40000" placeholder="0">
+              <input aria-describedby="labourError" id="labourInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="40000" placeholder="0">
               <span class="unit-suffix" dir="ltr">SEK</span>
             </div>
+            <small id="labourError" class="amount-error" role="alert" hidden></small>
             <div class="preset-row" role="group" aria-label="Quick labour amounts">
               <button type="button" class="preset-btn" data-preset="15000">15k</button>
               <button type="button" class="preset-btn" data-preset="30000">30k</button>
@@ -1049,9 +1054,10 @@ footer {
           <div class="field">
             <label for="materialInput" class="label" data-text="materialLabel">Materials &amp; travel (SEK, 0% deduction)</label>
             <div class="input-box">
-              <input id="materialInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="10000" placeholder="0">
+              <input aria-describedby="materialError" id="materialInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="10000" placeholder="0">
               <span class="unit-suffix" dir="ltr">SEK</span>
             </div>
+            <small id="materialError" class="amount-error" role="alert" hidden></small>
           </div>
 
           <div class="field">
@@ -1060,16 +1066,18 @@ footer {
               <label class="sub-field">
                 <span data-text="priorRotLabel">Used ROT this year</span>
                 <div class="input-box">
-                  <input id="priorRotInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <input aria-describedby="priorRotError" id="priorRotInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
                   <span class="unit-suffix" dir="ltr">kr</span>
                 </div>
+            <small id="priorRotError" class="amount-error" role="alert" hidden></small>
               </label>
               <label class="sub-field">
                 <span data-text="priorRutLabel">Used RUT this year</span>
                 <div class="input-box">
-                  <input id="priorRutInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <input aria-describedby="priorRutError" id="priorRutInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
                   <span class="unit-suffix" dir="ltr">kr</span>
                 </div>
+            <small id="priorRutError" class="amount-error" role="alert" hidden></small>
               </label>
             </div>
           </div>
@@ -1283,7 +1291,7 @@ SOFTWARE.</pre></details>
     <button id="undoBtn" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
   </div>
 <script>
-const RELEASE = 'v001';
+const RELEASE = 'v002';
 </script>
 <script>
 'use strict';
@@ -1328,6 +1336,8 @@ const messages = {
     "loadSample": "Load sample",
     "reset": "Reset",
     "sampleLoaded": "Sample invoice loaded.",
+    "amountError": "Enter 0 to {max} kr with up to two decimals, e.g. 1 250.50.",
+    "paused": "Check amounts",
     "resetDone": "Inputs cleared.",
     "undo": "Undo",
     "heroLabel": "Customer pays",
@@ -1449,6 +1459,8 @@ const messages = {
     "loadSample": "Ladda exempel",
     "reset": "Rensa",
     "sampleLoaded": "Exempelfaktura laddad.",
+    "amountError": "Ange 0 till {max} kr med högst två decimaler, till exempel 1 250,50.",
+    "paused": "Kontrollera beloppen",
     "resetDone": "Fält rensade.",
     "undo": "Ångra",
     "heroLabel": "Kund att betala",
@@ -1607,6 +1619,18 @@ function isLawReviewDue(nowMs = Date.now()) {
   const dueTs = parseIsoDateUtc(LAW_META.reviewDue);
   if (dueTs === null) return false;
   return Number.isFinite(nowMs) && nowMs >= dueTs;
+}
+
+function parseAmountInput(raw, max = MAX_SEK) {
+  // A sign or an ambiguous grouping must never be dropped from the amount.
+  const text = String(raw ?? '').trim().replace(/^(?:SEK|kr)\s*|\s*(?:SEK|kr)$/i, '')
+    .replace(/[\u00a0\u202f]/g, ' ');
+  const match = /^([0-9]+|[0-9]{1,3}(?: [0-9]{3})+)(?:[,.]([0-9]{1,2}))?$/.exec(text)
+    || /^([0-9]{1,3}(?:,[0-9]{3})+)[.]([0-9]{1,2})$/.exec(text)
+    || /^([0-9]{1,3}(?:[.][0-9]{3})+),([0-9]{1,2})$/.exec(text);
+  if (!match) return null;
+  const ore = Number(match[1].replace(/[ ,.]/g, '')) * 100 + Number((match[2] || '').padEnd(2,'0'));
+  return ore <= max * 100 ? ore / 100 : null;
 }
 
 function clampSekToOre(val, fallbackSek = 0, maxSek = MAX_SEK) {
@@ -1778,6 +1802,7 @@ if (typeof module !== 'undefined') {
     parseIsoDateUtc,
     isTempRot50Date,
     isLawReviewDue,
+    parseAmountInput,
     clampSekToOre,
     normalizeConfig,
     calculateRotRut
@@ -1868,6 +1893,9 @@ function loadState() {
     const norm = normalizeConfig(parsed);
     return {
       ...norm,
+      invalidDrafts: Object.fromEntries(Object.entries(parsed.invalidDrafts || {}).filter(([key, value]) =>
+        ['labour','material','priorRot','priorRut'].includes(key) && typeof value === 'string' &&
+        parseAmountInput(value, amountLimit(key)) === null)),
       contractor: typeof parsed.contractor === 'string' ? parsed.contractor.slice(0, 120) : '',
       customer: typeof parsed.customer === 'string' ? parsed.customer.slice(0, 120) : '',
       property: typeof parsed.property === 'string' ? parsed.property.slice(0, 120) : '',
@@ -1905,16 +1933,13 @@ function formatSekFromOre(ore, code) {
   return formatted + ' kr';
 }
 
-function parseAmountInput(raw) {
-  if (typeof raw !== 'string') return 0;
-  const cleaned = raw.replace(/\s+/g, '').replace(/,/g, '.').replace(/[^0-9.]/g, '');
-  if (!cleaned) return 0;
-  const num = Number(cleaned);
-  return Number.isFinite(num) ? num : 0;
+const moneyFields = ['labour','material','priorRot','priorRut'];
+function amountLimit(key) {
+  return key.startsWith('prior') ? MAX_PRIOR_SEK : MAX_SEK;
 }
 
 function formatInputValue(num) {
-  if (!num) return '';
+  if (!num) return '0';
   return String(Math.round(num * 100) / 100);
 }
 
@@ -1927,6 +1952,7 @@ function syncInputsFromState() {
   el('materialInput').value = formatInputValue(state.materialSek);
   el('priorRotInput').value = state.priorRotSek ? formatInputValue(state.priorRotSek) : '0';
   el('priorRutInput').value = state.priorRutSek ? formatInputValue(state.priorRutSek) : '0';
+  for (const [key,value] of Object.entries(state.invalidDrafts || {})) el(key+'Input').value = value;
   el('tempRot50Toggle').checked = Boolean(state.tempRot50);
   el('paymentDateInput').value = state.paymentDate || '';
   el('contractorInput').value = state.contractor || '';
@@ -1962,6 +1988,27 @@ function render() {
   const dateHint = el('tempDateHint');
   dateHint.hidden = !isTempRot50Date(state.paymentDate);
 
+  const drafts = state.invalidDrafts || {};
+  const blocked = Object.keys(drafts).length > 0;
+  for (const key of moneyFields) {
+    const bad = Object.hasOwn(drafts,key);
+    const hint = el(key+'Error');
+    el(key+'Input').setAttribute('aria-invalid',String(bad));
+    hint.hidden = !bad;
+    hint.textContent = tpl(t.amountError, {max: amountLimit(key)});
+  }
+  el('copySummaryBtn').disabled = el('printBtn').disabled = blocked;
+  el('printSheet').hidden = blocked;
+  if (blocked) {
+    for (const id of ['heroDeductionBadge','heroSubNote','bdGrossVal','bdDedVal','bdCustVal','mobileCustomerPays',
+      'mobileDeductionChip','mobileCapLeft','capCombinedMeta','capRotMeta','capCombinedRem','capRotRem','ratePill']) {
+      el(id).textContent = '—';
+    }
+    for (const node of document.querySelectorAll('[id^="cap"][id$="Bar"]')) node.style.width = '0%';
+    el('heroCustomerPays').textContent = t.paused;
+    el('capWarning').hidden = true;
+    return;
+  }
   // Hero & breakdown
   const custText = formatSekFromOre(res.customerPaysOre, code);
   const dedText = formatSekFromOre(res.deductionOre, code);
@@ -2172,32 +2219,29 @@ el('vatExclBtn').onclick = () => {
   render();
 };
 
-el('labourInput').addEventListener('input', e => {
-  state.labourSek = Math.min(MAX_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
-el('materialInput').addEventListener('input', e => {
-  state.materialSek = Math.min(MAX_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
-el('priorRotInput').addEventListener('input', e => {
-  state.priorRotSek = Math.min(MAX_PRIOR_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
-el('priorRutInput').addEventListener('input', e => {
-  state.priorRutSek = Math.min(MAX_PRIOR_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
+for (const key of moneyFields) {
+  const input = el(key + 'Input');
+  input.addEventListener('input', () => {
+    const value = parseAmountInput(input.value, amountLimit(key));
+    const drafts = { ...state.invalidDrafts };
+    if (value === null) drafts[key] = input.value;
+    else {
+      delete drafts[key];
+      state[key + 'Sek'] = value;
+    }
+    state.invalidDrafts = drafts;
+    saveState();
+    render();
+  });
+}
 
 for (const btn of document.querySelectorAll('.preset-btn')) {
   btn.addEventListener('click', () => {
     const val = Number(btn.dataset.preset);
     if (!Number.isFinite(val)) return;
     state.labourSek = val;
+    state.invalidDrafts = { ...state.invalidDrafts };
+    delete state.invalidDrafts.labour;
     el('labourInput').value = formatInputValue(val);
     saveState();
     render();

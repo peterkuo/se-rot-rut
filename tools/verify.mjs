@@ -436,3 +436,13 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('amounts preserve zero and reject invalid signs and groups', () => {
+  for (const raw of ['−20000','-20000','1-250','1,250','1 25','1e3','','10000000.01']) {
+    assert.equal(calc.parseAmountInput(raw),null);
+  }
+  for (const raw of ['20 000,50','20000.50','20,000.50']) assert.equal(calc.parseAmountInput(raw),20000.5);
+  assert.equal(calc.parseAmountInput('0'),0);
+  assert.equal(calc.parseAmountInput('200000.01',calc.MAX_PRIOR_SEK),null);
+  assert.equal(calc.parseAmountInput('200000',calc.MAX_PRIOR_SEK),200000);
+});

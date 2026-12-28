@@ -81,6 +81,9 @@ function loadState() {
     const norm = normalizeConfig(parsed);
     return {
       ...norm,
+      invalidDrafts: Object.fromEntries(Object.entries(parsed.invalidDrafts || {}).filter(([key, value]) =>
+        ['labour','material','priorRot','priorRut'].includes(key) && typeof value === 'string' &&
+        parseAmountInput(value, amountLimit(key)) === null)),
       contractor: typeof parsed.contractor === 'string' ? parsed.contractor.slice(0, 120) : '',
       customer: typeof parsed.customer === 'string' ? parsed.customer.slice(0, 120) : '',
       property: typeof parsed.property === 'string' ? parsed.property.slice(0, 120) : '',
@@ -118,16 +121,13 @@ function formatSekFromOre(ore, code) {
   return formatted + ' kr';
 }
 
-function parseAmountInput(raw) {
-  if (typeof raw !== 'string') return 0;
-  const cleaned = raw.replace(/\s+/g, '').replace(/,/g, '.').replace(/[^0-9.]/g, '');
-  if (!cleaned) return 0;
-  const num = Number(cleaned);
-  return Number.isFinite(num) ? num : 0;
+const moneyFields = ['labour','material','priorRot','priorRut'];
+function amountLimit(key) {
+  return key.startsWith('prior') ? MAX_PRIOR_SEK : MAX_SEK;
 }
 
 function formatInputValue(num) {
-  if (!num) return '';
+  if (!num) return '0';
   return String(Math.round(num * 100) / 100);
 }
 
@@ -140,6 +140,7 @@ function syncInputsFromState() {
   el('materialInput').value = formatInputValue(state.materialSek);
   el('priorRotInput').value = state.priorRotSek ? formatInputValue(state.priorRotSek) : '0';
   el('priorRutInput').value = state.priorRutSek ? formatInputValue(state.priorRutSek) : '0';
+  for (const [key,value] of Object.entries(state.invalidDrafts || {})) el(key+'Input').value = value;
   el('tempRot50Toggle').checked = Boolean(state.tempRot50);
   el('paymentDateInput').value = state.paymentDate || '';
   el('contractorInput').value = state.contractor || '';
@@ -175,6 +176,27 @@ function render() {
   const dateHint = el('tempDateHint');
   dateHint.hidden = !isTempRot50Date(state.paymentDate);
 
+  const drafts = state.invalidDrafts || {};
+  const blocked = Object.keys(drafts).length > 0;
+  for (const key of moneyFields) {
+    const bad = Object.hasOwn(drafts,key);
+    const hint = el(key+'Error');
+    el(key+'Input').setAttribute('aria-invalid',String(bad));
+    hint.hidden = !bad;
+    hint.textContent = tpl(t.amountError, {max: amountLimit(key)});
+  }
+  el('copySummaryBtn').disabled = el('printBtn').disabled = blocked;
+  el('printSheet').hidden = blocked;
+  if (blocked) {
+    for (const id of ['heroDeductionBadge','heroSubNote','bdGrossVal','bdDedVal','bdCustVal','mobileCustomerPays',
+      'mobileDeductionChip','mobileCapLeft','capCombinedMeta','capRotMeta','capCombinedRem','capRotRem','ratePill']) {
+      el(id).textContent = '—';
+    }
+    for (const node of document.querySelectorAll('[id^="cap"][id$="Bar"]')) node.style.width = '0%';
+    el('heroCustomerPays').textContent = t.paused;
+    el('capWarning').hidden = true;
+    return;
+  }
   // Hero & breakdown
   const custText = formatSekFromOre(res.customerPaysOre, code);
   const dedText = formatSekFromOre(res.deductionOre, code);
@@ -385,32 +407,29 @@ el('vatExclBtn').onclick = () => {
   render();
 };
 
-el('labourInput').addEventListener('input', e => {
-  state.labourSek = Math.min(MAX_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
-el('materialInput').addEventListener('input', e => {
-  state.materialSek = Math.min(MAX_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
-el('priorRotInput').addEventListener('input', e => {
-  state.priorRotSek = Math.min(MAX_PRIOR_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
-el('priorRutInput').addEventListener('input', e => {
-  state.priorRutSek = Math.min(MAX_PRIOR_SEK, parseAmountInput(e.target.value));
-  saveState();
-  render();
-});
+for (const key of moneyFields) {
+  const input = el(key + 'Input');
+  input.addEventListener('input', () => {
+    const value = parseAmountInput(input.value, amountLimit(key));
+    const drafts = { ...state.invalidDrafts };
+    if (value === null) drafts[key] = input.value;
+    else {
+      delete drafts[key];
+      state[key + 'Sek'] = value;
+    }
+    state.invalidDrafts = drafts;
+    saveState();
+    render();
+  });
+}
 
 for (const btn of document.querySelectorAll('.preset-btn')) {
   btn.addEventListener('click', () => {
     const val = Number(btn.dataset.preset);
     if (!Number.isFinite(val)) return;
     state.labourSek = val;
+    state.invalidDrafts = { ...state.invalidDrafts };
+    delete state.invalidDrafts.labour;
     el('labourInput').value = formatInputValue(val);
     saveState();
     render();

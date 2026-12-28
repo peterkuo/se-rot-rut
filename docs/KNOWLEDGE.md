@@ -44,3 +44,11 @@
 ## 📥 第四層：近期討論收件區（待壓縮）
 
 （目前無未壓縮項目）
+
+## v002 R214
+
+沿用 se-moms-calc 整串格式檢查，工資與材料上限 10000000 SEK，既有抵扣上限 200000。非法保留草稿，不改成正額。RUT 例之工資 0 只計材料。
+
+```knowledge-links
+{"app":"se-rot-rut","domain":"財務／稅務／法規試算","secondary":["稅務"],"families":["docs/KNOWLEDGE-CALC-FINANCE.md"],"links":[{"source":"se-moms-calc","version":"v002","type":"reference","align":"金額完整字串驗證","triggers":["R214"],"differences":[]}]}
+```

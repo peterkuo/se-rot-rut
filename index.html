@@ -90,9 +90,10 @@
               </div>
             </div>
             <div class="input-box">
-              <input id="labourInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="40000" placeholder="0">
+              <input aria-describedby="labourError" id="labourInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="40000" placeholder="0">
               <span class="unit-suffix" dir="ltr">SEK</span>
             </div>
+            <small id="labourError" class="amount-error" role="alert" hidden></small>
             <div class="preset-row" role="group" aria-label="Quick labour amounts">
               <button type="button" class="preset-btn" data-preset="15000">15k</button>
               <button type="button" class="preset-btn" data-preset="30000">30k</button>
@@ -105,9 +106,10 @@
           <div class="field">
             <label for="materialInput" class="label" data-text="materialLabel">Materials &amp; travel (SEK, 0% deduction)</label>
             <div class="input-box">
-              <input id="materialInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="10000" placeholder="0">
+              <input aria-describedby="materialError" id="materialInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="10000" placeholder="0">
               <span class="unit-suffix" dir="ltr">SEK</span>
             </div>
+            <small id="materialError" class="amount-error" role="alert" hidden></small>
           </div>
 
           <div class="field">
@@ -116,16 +118,18 @@
               <label class="sub-field">
                 <span data-text="priorRotLabel">Used ROT this year</span>
                 <div class="input-box">
-                  <input id="priorRotInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <input aria-describedby="priorRotError" id="priorRotInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
                   <span class="unit-suffix" dir="ltr">kr</span>
                 </div>
+            <small id="priorRotError" class="amount-error" role="alert" hidden></small>
               </label>
               <label class="sub-field">
                 <span data-text="priorRutLabel">Used RUT this year</span>
                 <div class="input-box">
-                  <input id="priorRutInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <input aria-describedby="priorRutError" id="priorRutInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
                   <span class="unit-suffix" dir="ltr">kr</span>
                 </div>
+            <small id="priorRutError" class="amount-error" role="alert" hidden></small>
               </label>
             </div>
           </div>
