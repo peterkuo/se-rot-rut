@@ -1,0 +1,564 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "se-rot-rut",
+  "cases": [
+    {
+      "id": "SE-LAW-CASE1-ROT-100K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "se-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "Skatteverket ROT 30%"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "100000",
+        "materialSek": "0",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "ratePct": "30",
+        "deductionOre": "3000000",
+        "customerPaysOre": "7000000",
+        "capLimited": false,
+        "limitReason": "none",
+        "isTemp50Window": false
+      },
+      "derivation": [
+        "1 person ROT cap = 50,000 SEK (5,000,000 ore), combined cap = 75,000 SEK (7,500,000 ore)",
+        "raw ROT = 100,000.00 * 30% = 30,000.00 SEK (3,000,000 ore) <= 50,000 SEK cap",
+        "customerPays = 100,000.00 - 30,000.00 = 70,000.00 SEK (7,000,000 ore)"
+      ]
+    },
+    {
+      "id": "SE-LAW-CASE2-ROT-200K-CAP",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "se-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "LAW-SPEC S1",
+        "LAW-SPEC S2"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "200000",
+        "materialSek": "0",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "rawDeductionOre": "6000000",
+        "deductionOre": "5000000",
+        "customerPaysOre": "15000000",
+        "capLimited": true,
+        "capShortfallOre": "1000000",
+        "limitReason": "rot_subcap",
+        "remainingRotAfterOre": "0",
+        "remainingCombinedAfterOre": "2500000"
+      },
+      "derivation": [
+        "raw ROT = 200,000.00 * 30% = 60,000.00 SEK (6,000,000 ore)",
+        "capped at 1-person ROT sub-cap = 50,000.00 SEK (5,000,000 ore), shortfall = 10,000.00 SEK",
+        "remaining combined room = 75,000 - 50,000 = 25,000.00 SEK (2,500,000 ore)"
+      ]
+    },
+    {
+      "id": "SE-LAW-CASE3-RUT-160K-CAP",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "se-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "LAW-SPEC S2"
+      ],
+      "input": {
+        "type": "rut",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "160000",
+        "materialSek": "0",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "ratePct": "50",
+        "rawDeductionOre": "8000000",
+        "deductionOre": "7500000",
+        "customerPaysOre": "8500000",
+        "capLimited": true,
+        "capShortfallOre": "500000",
+        "limitReason": "combined_cap",
+        "remainingCombinedAfterOre": "0",
+        "remainingRotAfterOre": "0"
+      },
+      "derivation": [
+        "raw RUT = 160,000.00 * 50% = 80,000.00 SEK (8,000,000 ore)",
+        "capped at 1-person combined cap = 75,000.00 SEK (7,500,000 ore), shortfall = 5,000.00 SEK",
+        "effective ROT remaining = min(50,000, 0) = 0 SEK"
+      ]
+    },
+    {
+      "id": "SE-LAW-CASE4-RUT-AFTER-MAX-ROT",
+      "kind": "boundary",
+      "origin": "official-example",
+      "ruleVersion": "se-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "LAW-SPEC S2"
+      ],
+      "input": {
+        "type": "rut",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "80000",
+        "materialSek": "0",
+        "priorRotSek": "50000",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "rawDeductionOre": "4000000",
+        "deductionOre": "2500000",
+        "afterRotUsedOre": "5000000",
+        "afterRutUsedOre": "2500000",
+        "afterCombinedUsedOre": "7500000",
+        "capLimited": true,
+        "capShortfallOre": "1500000",
+        "limitReason": "combined_cap"
+      },
+      "derivation": [
+        "After Case 2 max ROT = 50,000 SEK used, remaining combined room = 75,000 - 50,000 = 25,000 SEK",
+        "raw RUT = 80,000 * 50% = 40,000 SEK -> capped at 25,000 SEK (2,500,000 ore)",
+        "combined ROT + RUT = 50,000 + 25,000 = 75,000 SEK (7,500,000 ore)"
+      ]
+    },
+    {
+      "id": "SE-LAW-CASE5-TWO-PERSONS-ROT-300K",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "se-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "LAW-SPEC S1"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "2",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "300000",
+        "materialSek": "0",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "maxRotCapOre": "10000000",
+        "maxCombinedCapOre": "15000000",
+        "deductionOre": "9000000",
+        "customerPaysOre": "21000000",
+        "capLimited": false,
+        "p1ShareOre": "4500000",
+        "p2ShareOre": "4500000"
+      },
+      "derivation": [
+        "2 co-owners: ROT cap = 100,000 SEK, combined cap = 150,000 SEK",
+        "raw ROT = 300,000 * 30% = 90,000 SEK <= 100,000 SEK cap -> 90,000 SEK (9,000,000 ore)",
+        "split evenly: 45,000 + 45,000 SEK"
+      ]
+    },
+    {
+      "id": "SE-APP-SAMPLE-40K-10K",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "se-2026",
+      "evaluationDate": "2026-01-01",
+      "sourceRefs": [
+        "se-rot-rut/tools/verify.mjs"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "40000",
+        "materialSek": "10000",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "grossExclVatOre": "4000000",
+        "totalVatOre": "1000000",
+        "grossTotalOre": "5000000",
+        "deductionOre": "1200000",
+        "customerPaysOre": "3800000",
+        "capLimited": false
+      },
+      "derivation": [
+        "labour 40,000 incl VAT = 32,000 excl + 8,000 VAT; material 10,000 incl VAT = 8,000 excl + 2,000 VAT",
+        "material is 0% deductible; ROT = 40,000 * 30% = 12,000 SEK (1,200,000 ore)",
+        "customer pays 50,000 - 12,000 = 38,000 SEK (3,800,000 ore)"
+      ]
+    },
+    {
+      "id": "SE-APP-TEMP-2025-50PCT",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "se-2025-temp50",
+      "evaluationDate": "2025-07-01",
+      "sourceRefs": [
+        "Inkomstskattelagen Kap. 67 (2025 temp 50% ROT)"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": true,
+        "labourSek": "40000",
+        "materialSek": "0",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "ratePct": "50",
+        "deductionOre": "2000000",
+        "customerPaysOre": "2000000",
+        "isTemp50Window": true
+      },
+      "derivation": [
+        "Payment date 2025-07-01 is within 2025-05-12..2025-12-31 temp 50% ROT window",
+        "ROT = 40,000 * 50% = 20,000 SEK (2,000,000 ore)"
+      ]
+    },
+    {
+      "id": "SE-APP-EXCL-VAT-40K-8K",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "se-2026",
+      "sourceRefs": [
+        "se-rot-rut/tools/verify.mjs"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "1",
+        "vatMode": "excl",
+        "tempRot50": false,
+        "labourSek": "40000",
+        "materialSek": "8000",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "labourInclOre": "5000000",
+        "materialInclOre": "1000000",
+        "totalVatOre": "1200000",
+        "grossTotalOre": "6000000",
+        "deductionOre": "1500000",
+        "customerPaysOre": "4500000"
+      },
+      "derivation": [
+        "labour excl 40,000 + 25% VAT (10,000) = 50,000 incl VAT",
+        "material excl 8,000 + 25% VAT (2,000) = 10,000 incl VAT",
+        "ROT = 50,000 * 30% = 15,000 SEK; customer pays 60,000 - 15,000 = 45,000 SEK"
+      ]
+    },
+    {
+      "id": "SE-APP-TWO-PERSONS-ODD-ORE",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "se-2026",
+      "sourceRefs": [
+        "se-rot-rut/docs/KNOWLEDGE.md"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "2",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "101,03",
+        "materialSek": "0",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "deductionOre": "3031",
+        "p1ShareOre": "1515",
+        "p2ShareOre": "1516",
+        "customerPaysOre": "7072"
+      },
+      "derivation": [
+        "10,103 ore * 30 / 100 = 3,030.9 -> HALF_UP = 3,031 ore",
+        "2-person split: p1 = floor(3031 / 2) = 1515 ore, p2 = 3031 - 1515 = 1516 ore",
+        "customerPays = 10,103 - 3,031 = 7,072 ore"
+      ]
+    },
+    {
+      "id": "SE-APP-ROT-COMBINED-CAP",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "se-2026",
+      "sourceRefs": [
+        "se-rot-rut/tools/verify.mjs"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "100000",
+        "materialSek": "0",
+        "priorRotSek": "20000",
+        "priorRutSek": "40000"
+      },
+      "expected": {
+        "rawDeductionOre": "3000000",
+        "deductionOre": "1500000",
+        "capLimited": true,
+        "capShortfallOre": "1500000",
+        "limitReason": "combined_cap"
+      },
+      "derivation": [
+        "prior combined = 20,000 + 40,000 = 60,000 -> 15,000 remaining combined room",
+        "prior ROT = 20,000 -> 30,000 remaining ROT sub-cap room",
+        "min(15,000, 30,000) = 15,000 SEK -> limited by combined_cap"
+      ]
+    },
+    {
+      "id": "SE-APP-RUT-ZERO-LABOUR-MAT",
+      "kind": "historical-regression",
+      "origin": "historical-regression",
+      "ruleVersion": "se-2026",
+      "sourceRefs": [
+        "se-rot-rut/docs/KNOWLEDGE.md R214"
+      ],
+      "input": {
+        "type": "rut",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "0",
+        "materialSek": "5000",
+        "priorRotSek": "0",
+        "priorRutSek": "0"
+      },
+      "expected": {
+        "grossTotalOre": "500000",
+        "deductionOre": "0",
+        "customerPaysOre": "500000",
+        "capLimited": false
+      },
+      "derivation": [
+        "labour = 0, material = 5,000 SEK (non-deductible)",
+        "RUT = 0, customer pays full 5,000 SEK (500,000 ore)"
+      ]
+    },
+    {
+      "id": "SE-APP-CAP-TIE-ROT-SUBCAP",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "se-2026",
+      "sourceRefs": [
+        "se-rot-rut/calc.js"
+      ],
+      "input": {
+        "type": "rot",
+        "persons": "1",
+        "vatMode": "incl",
+        "tempRot50": false,
+        "labourSek": "100000",
+        "materialSek": "0",
+        "priorRotSek": "25000",
+        "priorRutSek": "25000"
+      },
+      "expected": {
+        "remainingRotBeforeOre": "2500000",
+        "remainingCombinedBeforeOre": "2500000",
+        "deductionOre": "2500000",
+        "capLimited": true,
+        "limitReason": "rot_subcap"
+      },
+      "derivation": [
+        "remaining ROT = 50,000 - 25,000 = 25,000 SEK; remaining combined = 75,000 - 50,000 = 25,000 SEK",
+        "tie breaks to rot_subcap (remainingRotBeforeOre <= remainingCombinedBeforeOre)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "SE-ROT-RUT-AMOUNT-001: Swedish SEK (2 decimals, comma decimal, dot or space group, non-negative up to 10,000,000 kr)",
+      "digits": 2,
+      "decimal": ",",
+      "group": ".",
+      "allowGrouping": true,
+      "allowSpaceGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "1000000000",
+      "grouped": [
+        "40 000,00",
+        4000000
+      ],
+      "extra": [
+        [
+          "10.000,50",
+          1000050
+        ],
+        [
+          "10 000,50",
+          1000050
+        ],
+        [
+          "1 25",
+          null
+        ],
+        [
+          "10000000,01",
+          null
+        ],
+        [
+          "-1",
+          null
+        ],
+        [
+          "1e3",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "labourField": {
+        "basis": "SE-ROT-RUT-FIELD-001: Invalid labour input retracts customerPaysOre and recovers cleanly",
+        "field": "labourSek",
+        "outputId": "customerPaysOre",
+        "valid": [
+          "40000",
+          3800000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-500",
+            null
+          ],
+          [
+            "1 25",
+            null
+          ],
+          [
+            "10000000,01",
+            null
+          ],
+          [
+            "12,345",
+            null
+          ],
+          [
+            "0",
+            1000000
+          ],
+          [
+            "40 000,00",
+            3800000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "rotSubCapOreBoundary": {
+        "basis": "SE-ROT-RUT-CAP-50K: Exact ore boundary where 30% ROT exceeds 50,000.00 SEK sub-cap",
+        "field": "labourSek",
+        "outputId": "capLimited",
+        "before": [
+          {
+            "type": "rot",
+            "persons": "1",
+            "labourSek": "166666,66"
+          },
+          false
+        ],
+        "at": [
+          {
+            "type": "rot",
+            "persons": "1",
+            "labourSek": "166666,68"
+          },
+          false
+        ],
+        "after": [
+          {
+            "type": "rot",
+            "persons": "1",
+            "labourSek": "166666,69"
+          },
+          true
+        ]
+      },
+      "rutCombinedCapOreBoundary": {
+        "basis": "SE-ROT-RUT-CAP-75K: Exact ore boundary where 50% RUT exceeds 75,000.00 SEK combined cap",
+        "field": "labourSek",
+        "outputId": "capLimited",
+        "before": [
+          {
+            "type": "rut",
+            "persons": "1",
+            "labourSek": "149999,99"
+          },
+          false
+        ],
+        "at": [
+          {
+            "type": "rut",
+            "persons": "1",
+            "labourSek": "150000,00"
+          },
+          false
+        ],
+        "after": [
+          {
+            "type": "rut",
+            "persons": "1",
+            "labourSek": "150000,01"
+          },
+          true
+        ]
+      },
+      "tempRot2025DateBoundary": {
+        "basis": "SE-ROT-RUT-2025-WINDOW: Temporary 50% ROT ruleSet starts 2025-05-12",
+        "field": "evaluationDate",
+        "outputId": "isTemp50Window",
+        "before": [
+          {
+            "evaluationDate": "2025-05-11"
+          },
+          false
+        ],
+        "at": [
+          {
+            "evaluationDate": "2025-05-12"
+          },
+          true
+        ],
+        "after": [
+          {
+            "evaluationDate": "2026-01-01"
+          },
+          false
+        ]
+      }
+    }
+  }
+}

@@ -318,13 +318,9 @@ function renderPrintSheet(res, t, code, typeLabel) {
 
   const tbody = el('printBody');
   tbody.textContent = '';
-  const labourExcl = Math.round((res.labourInclOre * 100) / (100 + VAT_RATE_PCT));
-  const labourVat = res.labourInclOre - labourExcl;
-  const matExcl = Math.round((res.materialInclOre * 100) / (100 + VAT_RATE_PCT));
-  const matVat = res.materialInclOre - matExcl;
 
-  addPrintRow(tbody, t.printRowLabour, formatSekFromOre(labourExcl, code), formatSekFromOre(labourVat, code), formatSekFromOre(res.labourInclOre, code));
-  addPrintRow(tbody, t.printRowMaterial, formatSekFromOre(matExcl, code), formatSekFromOre(matVat, code), formatSekFromOre(res.materialInclOre, code));
+  addPrintRow(tbody, t.printRowLabour, formatSekFromOre(res.labourExclOre, code), formatSekFromOre(res.labourVatOre, code), formatSekFromOre(res.labourInclOre, code));
+  addPrintRow(tbody, t.printRowMaterial, formatSekFromOre(res.materialExclOre, code), formatSekFromOre(res.materialVatOre, code), formatSekFromOre(res.materialInclOre, code));
   addPrintRow(tbody, t.printRowGross, formatSekFromOre(res.grossExclVatOre, code), formatSekFromOre(res.totalVatOre, code), formatSekFromOre(res.grossTotalOre, code), 'is-total');
   addPrintRow(tbody, tpl(t.printRowDed, { type: typeLabel, rate: String(res.ratePct) }), '—', '—', '−' + formatSekFromOre(res.deductionOre, code), 'is-ded');
   addPrintRow(tbody, t.printRowDue, '—', '—', formatSekFromOre(res.customerPaysOre, code), 'is-due');

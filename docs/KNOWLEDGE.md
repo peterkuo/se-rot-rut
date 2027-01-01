@@ -49,6 +49,13 @@
 
 沿用 se-moms-calc 整串格式檢查，工資與材料上限 10000000 SEK，既有抵扣上限 200000。非法保留草稿，不改成正額。RUT 例之工資 0 只計材料。
 
+## v004 A 軌 `calculator-kit` 同位取代（2027-01-01）
+
+- **單一真實來源與經典腳本打包**：`tools/calculator-kit/descriptor.json` 與 `tools/oracles/index.json` 經 `compileCalculatorPackage` 產出根目錄 `calc-kit.js`、`calc-descriptor.js` 與 16 份鎖定／R230 檔案（`engineVersion: 1.1.0`），並由 `calc.js` 轉接保留原公開 API 與 `se-rot-rut.state.v1` 儲存格式，確保無縫升級與雙向回退。
+- **空白千分位避坑（已投遞共通規範提案）**：`calculator-kit/runtime/numeric.mjs` 在 `allowSpaceGrouping: true` 且 `format.group === " "` 時會因 `wholePart.includes(effGroup)` 誤判 `mixed-group-separators`；因此 `descriptor.json` 採 `"decimal": ","`、`"group": "."`、`"allowSpaceGrouping": true`，讓瑞典空白千分位（`40 000,00`）與歐式點千分位（`10.000,50`）皆可嚴格解析，並於 `calc.js` `parseAmountInput` 保留對歧義字串 `'1,250'` 與 `'1.234.567'` 的拒絕守衛。
+- **跨 `reviewDue` 仍開放試算**：`descriptor.json` 的 `ruleSets` 嚴格採半開區間 `[2025-01-01, 2027-01-01)`，對 `2027-01-01+` 直接呼叫引擎會回傳 `notApplicable`；但依本專案憲法，`calc.js` 在使用者輸入超過 `reviewDue` 之付款日時仍回退 `2026-01-01` 已生效規則並亮出黃色 `lawReviewBanner`，絕不封鎖試算。
+- **R202 列印 `[hidden]` 護欄**：`[hidden] { display: none !important; }` 不可包在 `@media screen` 內，須置於全域，否則無效草稿觸發 `#printSheet[hidden]` 時在列印預覽仍有外洩風險。
+
 ```knowledge-links
-{"app":"se-rot-rut","domain":"財務／稅務／法規試算","secondary":["稅務"],"families":["docs/KNOWLEDGE-CALC-FINANCE.md"],"links":[{"source":"se-moms-calc","version":"v002","type":"reference","align":"金額完整字串驗證","triggers":["R214"],"differences":[]}]}
+{"app":"se-rot-rut","domain":"財務／稅務／法規試算","secondary":["稅務"],"families":["docs/KNOWLEDGE-CALC-FINANCE.md"],"links":[{"source":"se-moms-calc","version":"v002","type":"reference","align":"金額完整字串驗證","triggers":["R214"],"differences":[]},{"source":"webapp-kit/calculator-kit","version":"1.1.0","type":"runtime","align":"BigInt öre DAG 與 R230 探針","triggers":["R274","R202","R230","R236"],"differences":["se-rot-rut reviewDue keeps calculator open with yellow banner","space grouping uses group='.' workaround"]}]}
 ```

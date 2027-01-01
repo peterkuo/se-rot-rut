@@ -67,3 +67,18 @@
 ## v003 回歸檢查
 
 補足含稅與未稅切換鍵的 44px 點擊範圍，驗證按鈕中心與四向邊緣。
+
+## v004｜A 軌 `calculator-kit` 同位取代完成（2027-01-01）
+
+- **版本與發布狀態**：`v004 · Beta`（依 `prepare-preview.mjs` 自 `origin/main` `v003` 進版；`history/v003.html` 已封存），以 `calculator-kit` v1.1.0 確定性 BigInt öre DAG 引擎同位取代既有 `calc.js` 內部運算，保留同一 slug、同一 `se-rot-rut.state.v1` 儲存鍵與全部既有介面／賣點。
+- **Parity Matrix（零功能閹割）**：
+  - `preserved`：ROT 30%（50k/人）、RUT 50%、合併上限 75k/人、1/2 人 *delägare* 整數 öre 餘數分配、含／未稅 25% moms 轉換、2025-05-12～2025-12-31 臨時 50% ROT 開關與付款日同步、年度已用額度扣除、`#extraDetails` 選填欄位、A4 *Fakturaunderlag* 列印、`loadSampleBtn`/`resetBtn` Toast Undo、彈窗內 `#dialogUndoBtn`、`copySummaryBtn`、`[sv, en]` 雙語回退、`parseAmountInput` 嚴格字串驗證與 `invalidDrafts` 暫停機制、44px 觸控熱區、`reviewDue`（`2027-01-01`）黃色警示條（維持開放試算）。
+  - `improved`：`calc.js` 委派 `calc-kit.js` + `calc-descriptor.js`（單一來源 `LAW_META` 與 62 節點 BigInt DAG）；`app.js` `renderPrintSheet()` 直接讀取引擎輸出的 `labourExclOre`/`labourVatOre`/`materialExclOre`/`materialVatOre`，移除最後一處內聯 `Math.round`；`style.css` 桌面 `--top-gap` 收斂使 `2027-01-01` 黃條顯示時仍維持 `1280×800` 一屏零捲軸（`shRatio = 1.00`）。
+  - `corrected`：`style.css` 將 `[hidden] { display: none !important; }` 移出 `@media screen`，修復 R202 `css-print-hidden-guard`（實測無效草稿於 `media: print` 下 `#printSheet` 為 `display: none`）。
+- **驗證證據（全綠）**：
+  - `check-law-spec.mjs se-rot-rut --require-r0-verified`：`R0-VERIFIED`（2 官方來源、5 筆獨立抽驗、0 error/warn）
+  - 三方對拍（舊 `calc.js` × 新 `calculator-kit` × 12 獨立 Oracle）：**1,252 / 1,252 一致**、**6,260 / 6,260 不變量通過**、0 退步 / 0 未決差異；`parseAmountInput` 23/23 一致；8/8 應用級突變全數攔截；雙向狀態遷移與回退演練通過（含損毀 JSON 保護）
+  - `node --test tools/verify.mjs`：**22 / 22 通過**
+  - `verify-calc-app.mjs se-rot-rut --require-law-spec --smoke`：`ok: true`、`oracleCount: 12`、`r230Checks: 5`、`stability-lint: 0 error(s), 0 warn(s)`、`stability-smoke: 8/8 gates`
+  - 雙端截圖與離線 `file://` 自評（評審團 2.1）：**95 / 100**（0 P0 / 0 P1 / 3 項輕微 P2：手機輸入頁捲動 `1042px`、切換語系未同步重譯已開啟 Toast、待獨立複核 2027 年度 Skatteverket 費率）
+- **法規覆核提醒**：本次同位取代未自動順延 `reviewDue`（維持 `2027-01-01`），因當日已達 `reviewDue`，畫面正常顯示黃色覆核警示條並保持開放試算；後續請另案查證 Skatteverket 2027 年度最新規定。

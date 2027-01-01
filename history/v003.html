@@ -1,0 +1,2459 @@
+<!doctype html>
+<html lang="en" data-region="SE">
+<head>
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f5f3ec">
+  <meta name="description" content="Calculate Swedish Skatteverket ROT (30%, max 50,000 SEK/person) and RUT (50%, max 75,000 SEK/person combined) invoice deductions offline.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="SE ROT &amp; RUT Tax Deduction">
+  <meta property="og:description" content="Swedish Skatteverket ROT (30%, max 50k) &amp; RUT (50%, max 75k combined) invoice deduction calculator. 100% local and offline.">
+  <title>SE ROT &amp; RUT Tax Deduction</title>
+  <style>
+:root {
+  --bg: #f5f3ec;
+  --surface: #fffef9;
+  --surface-alt: #eeece3;
+  --ink: #222e27;
+  --muted: #56635b;
+  --accent: #264b42;
+  --accent-ink: #ffffff;
+  --accent-soft: #e4ede9;
+  --warn: #8a5612;
+  --warn-bg: #fbf1de;
+  --warn-line: #e6cb96;
+  --line: #dad7cc;
+  --radius: 12px;
+  --tap-min: 44px;
+  --top-gap: 28px;
+  font: 100%/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(22px, 3.2svh, 40px); }
+}
+
+@media (max-width: 600px) {
+  :root { --top-gap: 10px; }
+}
+
+@media (max-height: 500px) {
+  :root { --top-gap: 16px; }
+}
+
+* { box-sizing: border-box; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+@media screen {
+  [hidden] { display: none !important; }
+  .print-sheet { display: none !important; }
+}
+#update[hidden] { display: none; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(18px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+}
+
+main {
+  width: min(100%, 66rem);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.brand {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.brand strong {
+  font-size: 1.08rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.region-pill {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.meta-ver {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 0.82rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+  -webkit-user-select: text;
+  white-space: nowrap;
+}
+
+.byline { opacity: 0.85; }
+
+button, select, input, #offline {
+  font: inherit;
+  color: inherit;
+}
+
+button, select, #offline {
+  min-width: var(--tap-min);
+  min-height: var(--tap-min);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: filter 0.12s ease, background-color 0.12s ease;
+}
+
+button:active { filter: brightness(0.92); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+#help {
+  padding: 0 14px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.law-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  color: var(--warn);
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
+.banner-ico, .btn-ico {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  background: var(--surface-alt);
+  padding: 4px;
+  border-radius: 14px;
+}
+
+.tabs button {
+  background: transparent;
+  min-height: var(--tap-min);
+  padding: 6px 10px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  border-radius: 10px;
+}
+
+.tabs button[aria-selected="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 3px #00000014;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.panel {
+  display: none;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+}
+
+.panel.is-active {
+  display: grid;
+}
+
+.mobile-live-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+}
+
+.mls-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1px;
+}
+
+.mls-label {
+  font-size: 0.74rem;
+  opacity: 0.85;
+}
+
+.mls-main strong {
+  font-size: 1.24rem;
+  line-height: 1.15;
+}
+
+.mls-meta {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  gap: 2px;
+  font-size: 0.8rem;
+}
+
+.mls-chip {
+  background: #ffffff24;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 600;
+}
+
+.mls-cap { opacity: 0.92; }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.vat-pills {
+  display: inline-flex;
+  gap: 4px;
+  background: var(--surface-alt);
+  padding: 3px;
+  border-radius: 10px;
+}
+
+.pill-btn {
+  min-width: auto;
+  min-height: 32px;
+  padding: 6px 10px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border-radius: 8px;
+  background: transparent;
+  position: relative;
+}
+
+.pill-btn::after {
+  content: "";
+  position: absolute;
+  inset: -6px 0;
+}
+
+.pill-btn[aria-pressed="true"] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 2px #00000014;
+}
+
+.seg-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.seg-card-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  text-align: start;
+  gap: 2px;
+  padding: 9px 12px;
+  min-height: 54px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.seg-card-btn strong { font-size: 0.96rem; }
+.seg-card-btn small { font-size: 0.76rem; color: var(--muted); line-height: 1.2; }
+
+.seg-card-btn[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.seg-card-btn[aria-pressed="true"] small { color: var(--accent); opacity: 0.9; }
+
+.seg-btn {
+  font-size: 0.85rem;
+  font-weight: 600;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+}
+
+.seg-btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.input-box {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  padding: 0 10px;
+  gap: 6px;
+}
+
+.input-box:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid #264b4226;
+}
+
+.input-box input {
+  width: 0;
+  flex: 1 1 0%;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 9px 0;
+  font-size: 1.02rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+}
+
+.unit-suffix {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.preset-row {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.preset-btn {
+  min-width: 0;
+  min-height: 36px;
+  padding: 6px 4px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: var(--surface-alt);
+  border-radius: 9px;
+  position: relative;
+}
+
+.preset-btn::after {
+  content: "";
+  position: absolute;
+  inset: -4px 0;
+}
+
+.prior-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.sub-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+
+.sub-field > input {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--tap-min);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  padding: 8px 10px;
+  color: var(--ink);
+}
+
+.extra-details {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 2px 12px;
+}
+
+.extra-details summary {
+  padding: 10px 0;
+  min-height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.extra-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-bottom: 12px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.86rem;
+  min-height: var(--tap-min);
+  cursor: pointer;
+}
+
+.check-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+}
+
+.extra-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.span-2 { grid-column: 1 / -1; }
+
+.hint-note {
+  margin: 0;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.82rem;
+}
+
+.action-row-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.btn-primary, .btn-secondary, .btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 600;
+  font-size: 0.92rem;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-secondary {
+  background: var(--surface-alt);
+  border: 1px solid var(--line);
+}
+
+.btn-ghost {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.result-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rate-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.hero-output {
+  font-size: clamp(2rem, 5vw, 2.55rem);
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.deduction-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.hero-subnote {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.breakdown-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 10px;
+  background: var(--bg);
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+
+.bd-cell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+}
+
+.bd-cell span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.bd-cell strong {
+  font-size: 0.94rem;
+  overflow-wrap: anywhere;
+}
+
+.accent-ink { color: var(--accent); }
+
+.caps-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 2px;
+}
+
+.caps-title {
+  margin: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.meter-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.meter-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.82rem;
+}
+
+.bar-track {
+  position: relative;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-alt);
+  overflow: hidden;
+  display: flex;
+}
+
+.bar-prior {
+  height: 100%;
+  background: #8da59c;
+  transition: width 0.16s ease;
+}
+
+.bar-current {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.16s ease;
+}
+
+.bar-track.is-capped .bar-current {
+  background: var(--warn);
+}
+
+.meter-sub {
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+
+.cap-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-line);
+  color: var(--warn);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.disclaimer {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+/* Desktop 2-column single screen */
+@media (min-width: 880px) {
+  .tabs { display: none; }
+  .mobile-live-strip { display: none; }
+  .workspace {
+    grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+    align-items: start;
+    gap: 16px;
+  }
+  .panel { display: grid; }
+  .right-col {
+    position: sticky;
+    top: 14px;
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 440px) {
+  .extra-grid { grid-template-columns: minmax(0, 1fr); }
+  .breakdown-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 29rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 0;
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+
+dialog::backdrop { background: #222e274d; }
+
+.dialog-head {
+  position: sticky;
+  top: -20px;
+  z-index: 2;
+  background: var(--surface);
+  margin: -20px -20px 0;
+  padding: 16px 20px 10px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.dialog-head h2 { margin: 0; font-size: 1.18rem; }
+
+.dialog-top-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.lang-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 11rem;
+  min-width: 0;
+}
+
+.lang-row span { font-size: 0.9rem; font-weight: 600; flex-shrink: 0; }
+.lang-row #language { flex: 1 1 auto; min-width: 0; max-width: 100%; }
+
+.help-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.help-section h3 { margin: 0 0 6px; font-size: 0.96rem; }
+.help-section p { margin: 0 0 8px; font-size: 0.88rem; color: var(--muted); }
+.official-ref { font-weight: 600; color: var(--accent) !important; }
+
+.btn-danger-ghost {
+  margin-top: 4px;
+  background: transparent;
+  border: 1px solid #c98585;
+  color: #8f2929;
+  font-size: 0.86rem;
+  font-weight: 600;
+}
+
+.dialog-undo-row {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.86rem;
+}
+
+.dialog-undo-row button {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.84rem;
+}
+
+#update {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.9rem; }
+
+#offline {
+  display: block;
+  margin-top: 12px;
+  text-align: center;
+  text-decoration: none;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+#versions {
+  margin-block: 14px;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+#versions summary {
+  display: list-item;
+  margin: 0;
+  padding-block: 12px;
+  min-height: 46px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.9rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--surface-alt); text-decoration: none;
+  padding: 8px 12px; border-radius: 12px; min-width: 48px; min-height: 44px;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#allVersions { width: 100%; margin-top: 4px; }
+
+footer {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+  font-size: 0.88rem;
+}
+
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+.footer-links a { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); }
+
+/* Toast with manual popover + optional Undo */
+#toast {
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top, 0px)) auto auto 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.9rem;
+  max-width: min(92vw, 26rem);
+  box-shadow: 0 6px 20px #0003;
+  align-items: center;
+  gap: 10px;
+}
+#toast:not(:popover-open) { display: none; }
+#toast:popover-open, #toast.show { display: inline-flex; opacity: 1; }
+.toast-undo {
+  position: relative;
+  min-width: auto;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #ffffff26;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.82rem;
+}
+.toast-undo::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+/* Clean A4 print stylesheet (R161) */
+@page { size: A4; margin: 14mm; }
+
+@media print {
+  body {
+    padding: 0;
+    background: #fff;
+    color: #111;
+    display: block;
+  }
+  main, dialog, #toast { display: none !important; }
+  #printSheet {
+    display: block !important;
+    font-size: 11pt;
+    line-height: 1.45;
+  }
+  .print-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    border-bottom: 2px solid #222e27;
+    padding-bottom: 10px;
+    margin-bottom: 14px;
+  }
+  .print-head h1 { margin: 0; font-size: 15pt; }
+  .print-head p { margin: 2px 0 0; font-size: 9.5pt; color: #555; }
+  .print-badge {
+    border: 1px solid #222e27;
+    padding: 3px 9px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 9.5pt;
+  }
+  .print-meta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 18px;
+    margin: 0 0 14px;
+    font-size: 9.5pt;
+  }
+  .print-meta div { display: flex; justify-content: space-between; border-bottom: 1px solid #e5e5e5; padding: 3px 0; }
+  .print-meta dt { font-weight: 600; color: #555; }
+  .print-meta dd { margin: 0; font-weight: 600; }
+  .print-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 14px;
+  }
+  .print-table th, .print-table td {
+    padding: 7px 6px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+  }
+  .print-table th.num, .print-table td.num { text-align: right; }
+  .print-table tr.is-total td { font-weight: 700; border-top: 1.5px solid #222e27; }
+  .print-table tr.is-ded td { color: #1b4d3e; }
+  .print-table tr.is-due td { font-size: 12pt; font-weight: 700; border-top: 2px solid #222e27; border-bottom: 2px solid #222e27; }
+  .print-split { margin: 0 0 10px; font-weight: 600; font-size: 10pt; }
+  .print-footer { margin: 12px 0 0; font-size: 8.5pt; color: #555; border-top: 1px solid #ccc; padding-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.amount-error {color:#962715;line-height:1.5}
+input[aria-invalid="true"] {outline:2px solid #962715}
+#printSheet[hidden] {display:none !important}
+
+.vat-pills .pill-btn { position: relative; margin-block: 6px; }
+.vat-pills .pill-btn::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 22px) 0;
+}
+</style>
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand">
+        <strong id="appTitle" data-text="appTitle">SE ROT &amp; RUT</strong>
+        <span class="region-pill" dir="ltr" data-text="regionBadge">SE</span>
+        <small class="meta-ver" dir="ltr"><span id="version"></span><span class="beta-tag">· Beta</span><span class="byline">by TaiOne</span></small>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; Rules" aria-haspopup="dialog">?</button>
+    </header>
+
+    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
+      <svg class="banner-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3L2 20h20L12 3zm0 6v5m0 3.5h.01"/></svg>
+      <span data-text="lawReviewBanner">Tax year review due — verify current Skatteverket ROT/RUT rates and caps before filing.</span>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Views">
+      <button id="tabCalc" type="button" role="tab" aria-selected="true" aria-controls="panelCalc" data-text="tabCalc">Calculator</button>
+      <button id="tabQuota" type="button" role="tab" aria-selected="false" aria-controls="panelQuota" data-text="tabQuota">Cap &amp; Print</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelCalc" class="panel left-col is-active" aria-labelledby="tabCalc">
+        <div id="mobileLiveStrip" class="mobile-live-strip" aria-live="polite">
+          <div class="mls-main">
+            <span class="mls-label" data-text="mobileHeroLabel">Customer pays</span>
+            <strong id="mobileCustomerPays" class="tabular" dir="ltr">0 kr</strong>
+          </div>
+          <div class="mls-meta tabular">
+            <span id="mobileDeductionChip" class="mls-chip" dir="ltr">−0 kr</span>
+            <span class="mls-cap"><span data-text="mobileLeftLabel">Cap left</span>: <strong id="mobileCapLeft" dir="ltr">75 000 kr</strong></span>
+          </div>
+        </div>
+
+        <div class="card inputs-card">
+          <div class="field">
+            <span class="label" data-text="typeLabel">Deduction type</span>
+            <div class="seg-grid-2" role="group" aria-label="Deduction type">
+              <button id="typeRotBtn" type="button" class="seg-card-btn" aria-pressed="true">
+                <strong id="typeRotTitle" data-text="typeRotTitle">ROT 30%</strong>
+                <small data-text="typeRotSub">Renovation · max 50k/pers</small>
+              </button>
+              <button id="typeRutBtn" type="button" class="seg-card-btn" aria-pressed="false">
+                <strong data-text="typeRutTitle">RUT 50%</strong>
+                <small data-text="typeRutSub">Household · max 75k/pers</small>
+              </button>
+            </div>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="personsLabel">Applicants (delägare)</span>
+            <div class="seg-grid-2" role="group" aria-label="Applicants">
+              <button id="persons1Btn" type="button" class="seg-btn" aria-pressed="true" data-text="persons1">1 person (50k / 75k)</button>
+              <button id="persons2Btn" type="button" class="seg-btn" aria-pressed="false" data-text="persons2">2 persons (100k / 150k)</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="label-row">
+              <label for="labourInput" class="label" data-text="labourLabel">Labour cost (SEK)</label>
+              <div class="vat-pills" role="group" aria-label="VAT mode">
+                <button id="vatInclBtn" type="button" class="pill-btn" aria-pressed="true" data-text="vatIncl">Incl. 25% VAT</button>
+                <button id="vatExclBtn" type="button" class="pill-btn" aria-pressed="false" data-text="vatExcl">Excl. 25% VAT</button>
+              </div>
+            </div>
+            <div class="input-box">
+              <input aria-describedby="labourError" id="labourInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="40000" placeholder="0">
+              <span class="unit-suffix" dir="ltr">SEK</span>
+            </div>
+            <small id="labourError" class="amount-error" role="alert" hidden></small>
+            <div class="preset-row" role="group" aria-label="Quick labour amounts">
+              <button type="button" class="preset-btn" data-preset="15000">15k</button>
+              <button type="button" class="preset-btn" data-preset="30000">30k</button>
+              <button type="button" class="preset-btn" data-preset="50000">50k</button>
+              <button type="button" class="preset-btn" data-preset="100000">100k</button>
+              <button type="button" class="preset-btn" data-preset="150000">150k</button>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="materialInput" class="label" data-text="materialLabel">Materials &amp; travel (SEK, 0% deduction)</label>
+            <div class="input-box">
+              <input aria-describedby="materialError" id="materialInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="10000" placeholder="0">
+              <span class="unit-suffix" dir="ltr">SEK</span>
+            </div>
+            <small id="materialError" class="amount-error" role="alert" hidden></small>
+          </div>
+
+          <div class="field">
+            <span class="label" data-text="priorTitle">Already used this calendar year (SEK)</span>
+            <div class="prior-grid">
+              <label class="sub-field">
+                <span data-text="priorRotLabel">Used ROT this year</span>
+                <div class="input-box">
+                  <input aria-describedby="priorRotError" id="priorRotInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <span class="unit-suffix" dir="ltr">kr</span>
+                </div>
+            <small id="priorRotError" class="amount-error" role="alert" hidden></small>
+              </label>
+              <label class="sub-field">
+                <span data-text="priorRutLabel">Used RUT this year</span>
+                <div class="input-box">
+                  <input aria-describedby="priorRutError" id="priorRutInput" type="text" inputmode="decimal" autocomplete="off" size="1" dir="ltr" value="0" placeholder="0">
+                  <span class="unit-suffix" dir="ltr">kr</span>
+                </div>
+            <small id="priorRutError" class="amount-error" role="alert" hidden></small>
+              </label>
+            </div>
+          </div>
+
+          <details id="extraDetails" class="extra-details">
+            <summary data-text="extraSummary">2025 temp 50% rule &amp; optional A4 invoice details</summary>
+            <div class="extra-body">
+              <label class="check-row">
+                <input id="tempRot50Toggle" type="checkbox">
+                <span data-text="tempRot50Label">Apply 2025 temporary 50% ROT (paid 12 May – 31 Dec 2025)</span>
+              </label>
+
+              <div class="extra-grid">
+                <label class="sub-field">
+                  <span data-text="paymentDateLabel">Payment date (determines tax year)</span>
+                  <input id="paymentDateInput" type="date" size="1" dir="ltr">
+                </label>
+                <label class="sub-field">
+                  <span data-text="invoiceRefLabel">Invoice / Offer ref (optional)</span>
+                  <input id="invoiceRefInput" type="text" autocomplete="off" size="1">
+                </label>
+                <label class="sub-field">
+                  <span data-text="contractorLabel">Contractor / Company (optional)</span>
+                  <input id="contractorInput" type="text" autocomplete="organization" size="1">
+                </label>
+                <label class="sub-field">
+                  <span data-text="customerLabel">Customer name (optional)</span>
+                  <input id="customerInput" type="text" autocomplete="off" size="1">
+                </label>
+                <label class="sub-field span-2">
+                  <span data-text="propertyLabel">Property ID / Brf (optional)</span>
+                  <input id="propertyInput" type="text" autocomplete="off" size="1">
+                </label>
+              </div>
+              <p id="tempDateHint" class="hint-note" data-text="tempDateHint" hidden></p>
+            </div>
+          </details>
+
+          <div class="action-row-2">
+            <button id="loadSampleBtn" type="button" class="btn-secondary" data-text="loadSample">Load sample</button>
+            <button id="resetBtn" type="button" class="btn-ghost" data-text="reset">Reset</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="panelQuota" class="panel right-col" aria-labelledby="tabQuota">
+        <div class="card result-card" aria-live="polite">
+          <div class="result-head">
+            <span class="label" data-text="heroLabel">Customer pays</span>
+            <span id="ratePill" class="rate-pill" dir="ltr">ROT 30%</span>
+          </div>
+
+          <output id="heroCustomerPays" class="hero-output tabular" dir="ltr">38 000 kr</output>
+          <div id="heroDeductionBadge" class="deduction-badge tabular" dir="ltr">ROT deduction (30%): −12 000 kr</div>
+          <p id="heroSubNote" class="hero-subnote tabular" hidden></p>
+
+          <div class="breakdown-grid">
+            <div class="bd-cell">
+              <span data-text="bdGross">Gross invoice</span>
+              <strong id="bdGrossVal" class="tabular" dir="ltr">50 000 kr</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdDeduction">Skatteverket pays</span>
+              <strong id="bdDedVal" class="tabular accent-ink" dir="ltr">12 000 kr</strong>
+            </div>
+            <div class="bd-cell">
+              <span data-text="bdCustomer">Customer pays</span>
+              <strong id="bdCustVal" class="tabular" dir="ltr">38 000 kr</strong>
+            </div>
+          </div>
+
+          <div class="caps-block">
+            <h2 class="caps-title" data-text="capSectionTitle">Annual cap headroom</h2>
+
+            <div class="meter-row">
+              <div class="meter-top">
+                <span data-text="capCombinedLabel">Combined ROT + RUT</span>
+                <span id="capCombinedMeta" class="tabular" dir="ltr">12 000 / 75 000 kr</span>
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <div id="capCombinedPriorBar" class="bar-prior"></div>
+                <div id="capCombinedCurBar" class="bar-current"></div>
+              </div>
+              <small id="capCombinedRem" class="meter-sub tabular" dir="ltr"></small>
+            </div>
+
+            <div id="capRotRow" class="meter-row">
+              <div class="meter-top">
+                <span data-text="capRotLabel">ROT sub-cap</span>
+                <span id="capRotMeta" class="tabular" dir="ltr">12 000 / 50 000 kr</span>
+              </div>
+              <div class="bar-track" aria-hidden="true">
+                <div id="capRotPriorBar" class="bar-prior"></div>
+                <div id="capRotCurBar" class="bar-current"></div>
+              </div>
+              <small id="capRotRem" class="meter-sub tabular" dir="ltr"></small>
+            </div>
+
+            <p id="capWarning" class="cap-warning" role="status" hidden></p>
+          </div>
+
+          <div class="action-row-2">
+            <button id="copySummaryBtn" type="button" class="btn-secondary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              <span data-text="copySummary">Copy summary</span>
+            </button>
+            <button id="printBtn" type="button" class="btn-primary">
+              <svg class="btn-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>
+              <span data-text="printPdf">Print / A4 PDF</span>
+            </button>
+          </div>
+
+          <p id="disclaimerShort" class="disclaimer" data-text="disclaimerShort">Local estimate only (Sweden Skatteverket 2025–2026 rules). Not official tax or legal advice.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <article id="printSheet" class="print-sheet" aria-label="ROT / RUT A4 Specification">
+    <div class="print-head">
+      <div>
+        <h1 data-text="printTitle">ROT / RUT INVOICE SPECIFICATION</h1>
+        <p data-text="printSub">Fakturaunderlag · Sweden (Skatteverket 2025–2026)</p>
+      </div>
+      <div class="print-badge" dir="ltr">SE · ROT / RUT</div>
+    </div>
+
+    <dl id="printMetaList" class="print-meta"></dl>
+
+    <table class="print-table tabular">
+      <thead>
+        <tr>
+          <th data-text="printColItem">Item</th>
+          <th class="num" data-text="printColExcl">Excl. VAT</th>
+          <th class="num" data-text="printColVat">VAT (25%)</th>
+          <th class="num" data-text="printColIncl">Incl. VAT</th>
+        </tr>
+      </thead>
+      <tbody id="printBody"></tbody>
+    </table>
+
+    <p id="printSplitNote" class="print-split" hidden></p>
+    <p class="print-footer" data-text="printFooterNote"></p>
+  </article>
+
+  <dialog aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help &amp; Rules</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+
+    <div class="dialog-top-controls">
+      <label class="lang-row">
+        <span data-text="language">Language</span>
+        <select id="language" aria-label="Language"></select>
+      </label>
+      <button id="share" type="button" data-text="share">Share</button>
+    </div>
+
+    <section class="help-section">
+      <h3 data-text="rulesHeading">Sweden ROT &amp; RUT Rules (2025–2026)</h3>
+      <p data-text="rulesBody1"></p>
+      <p data-text="rulesBody2"></p>
+      <p class="official-ref" data-text="rulesOfficialLabel"></p>
+    </section>
+
+    <section class="help-section">
+      <h3 data-text="regionHeading">Applicable Region &amp; Disclaimer</h3>
+      <p data-text="regionNotice"></p>
+      <button id="resetAllBtn" type="button" class="btn-danger-ghost" data-text="resetAll">Clear all saved data</button>
+      <div id="dialogUndoRow" class="dialog-undo-row" role="status" hidden>
+        <span data-text="clearedAll">All saved data cleared.</span>
+        <button id="dialogUndoBtn" type="button" class="btn-secondary" data-text="undo">Undo</button>
+      </div>
+    </section>
+
+    <p data-text="fixedVersion"></p>
+
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=se-rot-rut&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Problem / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="undoBtn" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
+  </div>
+<script>
+const RELEASE = 'v003';
+</script>
+<script>
+'use strict';
+
+// (A)-class Sweden-specific app: UI supports Swedish (sv) + English (en).
+// Unsupported primary browser languages fall back strictly to English per webapp-kit/languages.md.
+const messages = {
+  "en": {
+    "name": "English",
+    "appTitle": "SE ROT & RUT",
+    "docTitle": "SE ROT & RUT Tax Deduction",
+    "regionBadge": "SE",
+    "regionDesc": "Sweden · Skatteverket",
+    "lawReviewBanner": "Tax year review due — verify current Skatteverket ROT/RUT rates and caps before filing.",
+    "tabCalc": "Calculator",
+    "tabQuota": "Cap & Print",
+    "typeLabel": "Deduction type",
+    "typeRotTitle": "ROT 30%",
+    "typeRotTitleTemp": "ROT 50%",
+    "typeRotSub": "Renovation · max 50k/pers",
+    "typeRutTitle": "RUT 50%",
+    "typeRutSub": "Household · max 75k/pers",
+    "personsLabel": "Applicants (delägare)",
+    "persons1": "1 person (50k / 75k)",
+    "persons2": "2 persons (100k / 150k)",
+    "labourLabel": "Labour cost (SEK)",
+    "materialLabel": "Materials & travel (SEK, 0% deduction)",
+    "vatModeLabel": "Input prices include 25% VAT (moms)",
+    "vatIncl": "Incl. 25% VAT",
+    "vatExcl": "Excl. 25% VAT",
+    "priorTitle": "Already used this calendar year (SEK)",
+    "priorRotLabel": "Used ROT this year",
+    "priorRutLabel": "Used RUT this year",
+    "extraSummary": "2025 temp 50% rule & optional A4 invoice details",
+    "tempRot50Label": "Apply 2025 temporary 50% ROT (paid 12 May – 31 Dec 2025)",
+    "paymentDateLabel": "Payment date (determines tax year)",
+    "tempDateHint": "Payment date is within May 12 – Dec 31, 2025 (50% ROT window).",
+    "contractorLabel": "Contractor / Company (optional)",
+    "customerLabel": "Customer name (optional)",
+    "propertyLabel": "Property ID / Brf (optional)",
+    "invoiceRefLabel": "Invoice / Offer ref (optional)",
+    "loadSample": "Load sample",
+    "reset": "Reset",
+    "sampleLoaded": "Sample invoice loaded.",
+    "amountError": "Enter 0 to {max} kr with up to two decimals, e.g. 1 250.50.",
+    "paused": "Check amounts",
+    "resetDone": "Inputs cleared.",
+    "undo": "Undo",
+    "heroLabel": "Customer pays",
+    "heroDeductionBadge": "{type} deduction ({rate}%): {deduction}",
+    "heroSplitNote": "Split across 2 applicants: {p1} + {p2}",
+    "heroVatConverted": "Incl. 25% VAT: {gross} (VAT {vat})",
+    "bdGross": "Gross invoice",
+    "bdDeduction": "Skatteverket pays",
+    "bdCustomer": "Customer pays",
+    "mobileHeroLabel": "Customer pays",
+    "mobileDedLabel": "{type} {rate}%",
+    "mobileLeftLabel": "Cap left",
+    "capSectionTitle": "Annual cap headroom",
+    "capCombinedLabel": "Combined ROT + RUT",
+    "capRotLabel": "ROT sub-cap",
+    "capRemaining": "Remaining after invoice: {rem}",
+    "capWarnRot": "Capped by the {cap} ROT limit (shortfall {short}).",
+    "capWarnCombined": "Capped by the {cap} combined ROT+RUT limit (shortfall {short}).",
+    "copySummary": "Copy summary",
+    "printPdf": "Print / A4 PDF",
+    "copied": "Summary copied.",
+    "copyFailed": "Copy failed. Please copy from screen.",
+    "disclaimerShort": "Local estimate only (Sweden Skatteverket 2025–2026 rules). Not official tax or legal advice.",
+    "printTitle": "ROT / RUT INVOICE SPECIFICATION",
+    "printSub": "Fakturaunderlag · Sweden (Skatteverket 2025–2026)",
+    "printContractor": "Contractor",
+    "printCustomer": "Customer",
+    "printProperty": "Property / Brf",
+    "printRef": "Reference",
+    "printPayDate": "Payment date",
+    "printType": "Deduction type",
+    "printColItem": "Item",
+    "printColExcl": "Excl. VAT",
+    "printColVat": "VAT (25%)",
+    "printColIncl": "Incl. VAT",
+    "printRowLabour": "Eligible labour cost (arbetskostnad)",
+    "printRowMaterial": "Materials & other costs (non-deductible)",
+    "printRowGross": "Gross total (brutto inkl. moms)",
+    "printRowDed": "Preliminary {type} deduction ({rate}%)",
+    "printRowDue": "Amount for customer to pay",
+    "printSplitRow": "Applicant share ({n} applicants)",
+    "printFooterNote": "Skatteverket Fakturamodellen estimate — generated locally in browser. Deduction is subject to applicant tax liability and remaining annual ROT/RUT cap on the payment date.",
+    "rulesHeading": "Sweden ROT & RUT Rules (2025–2026)",
+    "rulesBody1": "ROT covers renovation, conversion, and extension (30% of labour cost incl. VAT, max 50,000 SEK/person/year). A temporary 50% ROT rate applied to payments made 12 May – 31 Dec 2025; standard 30% applies in 2026.",
+    "rulesBody2": "RUT covers household services such as cleaning, gardening, and moving (50% of labour cost incl. VAT). The combined ROT + RUT cap is 75,000 SEK per person per calendar year (determined by the invoice payment date). Materials, machines, and travel are excluded.",
+    "rulesOfficialLabel": "Official source: Skatteverket (skatteverket.se)",
+    "regionHeading": "Applicable Region & Disclaimer",
+    "regionNotice": "Built specifically for Swedish (SE) Skatteverket ROT and RUT invoice deductions. Calculations run 100% locally in your browser with zero uploads. Results are for estimation only and do not constitute official tax, accounting, or legal advice.",
+    "resetAll": "Clear all saved data",
+    "clearedAll": "All saved data cleared.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help & Rules",
+    "close": "Close",
+    "share": "Share",
+    "shareCopied": "Link copied.",
+    "shareFailed": "Unable to share or copy the link.",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "summaryTemplate": "SE {type}-avdrag ({rate}% · {persons} pers)\nLabour (incl. VAT): {labour}\nMaterials: {material}\nGross total: {gross}\n{type} deduction: −{deduction}\nCustomer pays: {customer}\nRemaining combined cap: {remCombined}"
+  },
+  "sv": {
+    "name": "Svenska",
+    "appTitle": "ROT & RUT",
+    "docTitle": "ROT- & RUT-avdrag Kalkylator (SE)",
+    "regionBadge": "SE",
+    "regionDesc": "Sverige · Skatteverket",
+    "lawReviewBanner": "Årsskifte har passerat — kontrollera aktuella regler och tak hos Skatteverket.",
+    "tabCalc": "Kalkylator",
+    "tabQuota": "Tak & Utskrift",
+    "typeLabel": "Typ av skattereduktion",
+    "typeRotTitle": "ROT 30 %",
+    "typeRotTitleTemp": "ROT 50 %",
+    "typeRotSub": "Bygg/renovering · max 50 tkr",
+    "typeRutTitle": "RUT 50 %",
+    "typeRutSub": "Hushållsnära · max 75 tkr",
+    "personsLabel": "Antal köpare / delägare",
+    "persons1": "1 person (50 / 75 tkr)",
+    "persons2": "2 personer (100 / 150 tkr)",
+    "labourLabel": "Arbetskostnad (kr)",
+    "materialLabel": "Material & resor (kr, ej avdragsgillt)",
+    "vatModeLabel": "Angivna belopp är inklusive 25 % moms",
+    "vatIncl": "Inkl. 25 % moms",
+    "vatExcl": "Exkl. 25 % moms",
+    "priorTitle": "Redan utnyttjat i år (kr)",
+    "priorRotLabel": "Utnyttjad ROT i år",
+    "priorRutLabel": "Utnyttjad RUT i år",
+    "extraSummary": "Tillfälligt 50 % ROT (2025) & valfria fakturauppgifter",
+    "tempRot50Label": "Tillämpa tillfälligt 50 % ROT (betalt 12 maj – 31 dec 2025)",
+    "paymentDateLabel": "Betalningsdatum (styr beskattningsår)",
+    "tempDateHint": "Betalningsdatum infaller 12 maj – 31 dec 2025 (50 % ROT).",
+    "contractorLabel": "Utförare / Företag (valfritt)",
+    "customerLabel": "Kund / Köpare (valfritt)",
+    "propertyLabel": "Fastighetsbeteckning / Brf (valfritt)",
+    "invoiceRefLabel": "Faktura- / Offertnr (valfritt)",
+    "loadSample": "Ladda exempel",
+    "reset": "Rensa",
+    "sampleLoaded": "Exempelfaktura laddad.",
+    "amountError": "Ange 0 till {max} kr med högst två decimaler, till exempel 1 250,50.",
+    "paused": "Kontrollera beloppen",
+    "resetDone": "Fält rensade.",
+    "undo": "Ångra",
+    "heroLabel": "Kund att betala",
+    "heroDeductionBadge": "{type}-avdrag ({rate} %): {deduction}",
+    "heroSplitNote": "Fördelat på 2 sökande: {p1} + {p2}",
+    "heroVatConverted": "Inkl. 25 % moms: {gross} (moms {vat})",
+    "bdGross": "Bruttobelopp",
+    "bdDeduction": "Skatteverket betalar",
+    "bdCustomer": "Kund betalar",
+    "mobileHeroLabel": "Kund betalar",
+    "mobileDedLabel": "{type} {rate} %",
+    "mobileLeftLabel": "Kvar i tak",
+    "capSectionTitle": "Kvarvarande årligt tak",
+    "capCombinedLabel": "Sammanlagt ROT + RUT",
+    "capRotLabel": "ROT-deltak",
+    "capRemaining": "Kvar efter fakturan: {rem}",
+    "capWarnRot": "Begränsat av ROT-taket {cap} (bortfall {short}).",
+    "capWarnCombined": "Begränsat av totala ROT+RUT-taket {cap} (bortfall {short}).",
+    "copySummary": "Kopiera sammanfattning",
+    "printPdf": "Skriv ut / A4 PDF",
+    "copied": "Sammanfattning kopierad.",
+    "copyFailed": "Kunde inte kopiera. Markera och kopiera från skärmen.",
+    "disclaimerShort": "Endast lokal beräkning (Skatteverket 2025–2026). Ej formell skatterådgivning.",
+    "printTitle": "FAKTURAUNDERLAG ROT / RUT",
+    "printSub": "Beräkning enligt Skatteverkets fakturamodell (2025–2026)",
+    "printContractor": "Utförare",
+    "printCustomer": "Kund",
+    "printProperty": "Fastighet / Brf",
+    "printRef": "Referens",
+    "printPayDate": "Betalningsdatum",
+    "printType": "Avdragstyp",
+    "printColItem": "Post",
+    "printColExcl": "Exkl. moms",
+    "printColVat": "Moms (25 %)",
+    "printColIncl": "Inkl. moms",
+    "printRowLabour": "Avdragsgill arbetskostnad",
+    "printRowMaterial": "Material & övriga kostnader (ej avdragsgillt)",
+    "printRowGross": "Totalt brutto inkl. moms",
+    "printRowDed": "Preliminärt {type}-avdrag ({rate} %)",
+    "printRowDue": "Belopp för kund att betala",
+    "printSplitRow": "Andel per sökande ({n} personer)",
+    "printFooterNote": "Beräkning enligt Skatteverkets fakturamodell skapad lokalt i webbläsaren. Slutlig skattereduktion förutsätter betald skatt och kvarvarande utrymme på betalningsdagen.",
+    "rulesHeading": "Regler för ROT & RUT (2025–2026)",
+    "rulesBody1": "ROT gäller reparation, ombyggnad och tillbyggnad (30 % av arbetskostnaden inkl. moms, max 50 000 kr/person/år). Tillfälligt höjt ROT på 50 % gällde för betalningar 12 maj – 31 dec 2025; från 2026 gäller åter 30 %.",
+    "rulesBody2": "RUT gäller hushållsnära tjänster som städning, trädgård och flytt (50 % av arbetskostnaden inkl. moms). Det sammanlagda taket för ROT + RUT är 75 000 kr per person och kalenderår (styrs av betalningsdatum). Material, maskiner och resor ger inte avdrag.",
+    "rulesOfficialLabel": "Officiell källa: Skatteverket (skatteverket.se)",
+    "regionHeading": "Giltighetsområde & ansvarsfriskrivning",
+    "regionNotice": "Utformad särskilt för svenska ROT- och RUT-avdrag enligt Skatteverket (SE). Alla beräkningar sker helt lokalt utan uppladdning. Endast vägledande kalkyl — utgör inte formell skatte- eller juridisk rådgivning.",
+    "resetAll": "Rensa all sparad data",
+    "clearedAll": "All sparad data har rensats.",
+    "language": "Språk",
+    "auto": "Automatisk",
+    "help": "Hjälp & regler",
+    "close": "Stäng",
+    "share": "Dela",
+    "shareCopied": "Länk kopierad.",
+    "shareFailed": "Det gick inte att dela eller kopiera länken.",
+    "moreApps": "Fler appar av TaiOne ↗",
+    "moreAppsAria": "Fler appar av TaiOne (öppnas i ny flik)",
+    "pastTitle": "Versionshistorik",
+    "pastCurrent": "Nuvarande version",
+    "pastHint": "Öppna en fast version i ny flik med egna inställningar, eller ladda ner HTML-filen. Nuvarande app påverkas inte.",
+    "openPast": "Öppna",
+    "savePast": "Ladda ner",
+    "pastAll": "Visa alla versioner",
+    "pastLoading": "Laddar…",
+    "pastEmpty": "Inga äldre versioner tillgängliga.",
+    "pastUnavailable": "Anslut till internet och öppna versionshistoriken igen.",
+    "installApple": "I Safari: tryck Dela → Lägg till på hemskärmen → Lägg till.",
+    "installAndroid": "I Chrome: öppna ⋮-menyn och välj Installera eller Lägg till på startskärmen.",
+    "download": "Ladda ner offline-HTML",
+    "browserUpdates": "Webbläsaren söker efter uppdateringar när du öppnar sidan.",
+    "updates": "Uppdatera installerad app via ”Sök efter uppdateringar och installera”. Ny version gäller nästa gång du öppnar appen.",
+    "downloadHelp": "Spara nuvarande version som en fristående HTML-fil. Uppdaterar inte installerad app.",
+    "fixedVersion": "HTML-filen uppdateras aldrig automatiskt, inte ens online. Ladda ner igen för nyare version.",
+    "author": "TaiOne låter som Taiwan. Om dessa små verktyg förenklar din vardag hoppas jag att de för Taiwan lite närmare ditt hjärta.",
+    "feedback": "Rapportera fel / förslag / önskemål",
+    "checkUpdate": "Sök efter uppdateringar och installera",
+    "checking": "Söker…",
+    "latest": "Redan uppdaterad.",
+    "updated": "Uppdatering sparad. Gäller nästa gång du öppnar appen.",
+    "updateFailed": "Uppdateringen misslyckades. Försök igen online.",
+    "summaryTemplate": "SE {type}-avdrag ({rate} % · {persons} pers)\nArbetskostnad (inkl. moms): {labour}\nMaterial: {material}\nBruttobelopp: {gross}\n{type}-avdrag: −{deduction}\nKund att betala: {customer}\nKvarvarande totaltak: {remCombined}"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return null;
+  const clean = String(tag).trim().toLowerCase();
+  if (clean === 'auto') return null;
+  const base = clean.split('-')[0];
+  if (base === 'sv') return 'sv';
+  if (base === 'en') return 'en';
+  return null;
+}
+
+function detectLanguage(list, fallback) {
+  const primary = (Array.isArray(list) && list.length) ? list[0] : fallback;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = { messages, matchLanguage, detectLanguage };
+}
+</script>
+<script>
+'use strict';
+
+// Swedish Skatteverket ROT & RUT tax deduction calculation engine.
+// All monetary calculations run in integer öre (1 SEK = 100 öre) to eliminate floating-point drift.
+// Date comparisons use Date.UTC() so calendar-year & rate-window checks are immune to DST shifts.
+
+const LAW_META = Object.freeze({
+  region: 'SE',
+  taxYear: '2025-2026',
+  effectiveFrom: '2025-01-01',
+  reviewDue: '2027-01-01',
+  authority: 'Skatteverket',
+  officialUrl: 'https://www.skatteverket.se/privat/fastigheterochbostad/rotarbeteochrutarbete.4.2e56d4ba1202f95012080002966.html'
+});
+
+const ORE_PER_SEK = 100;
+const ROT_RATE_STANDARD = 30;
+const ROT_RATE_TEMP_2025 = 50;
+const RUT_RATE = 50;
+const ROT_CAP_SEK = 50_000;
+const COMBINED_CAP_SEK = 75_000;
+const VAT_RATE_PCT = 25;
+const MAX_SEK = 10_000_000;
+const MAX_PRIOR_SEK = 200_000;
+
+function parseIsoDateUtc(dateStr) {
+  if (typeof dateStr !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const ts = Date.UTC(year, month - 1, day);
+  const d = new Date(ts);
+  if (d.getUTCFullYear() !== year || d.getUTCMonth() !== month - 1 || d.getUTCDate() !== day) {
+    return null;
+  }
+  return ts;
+}
+
+function isTempRot50Date(dateStr) {
+  const ts = parseIsoDateUtc(dateStr);
+  if (ts === null) return false;
+  const start = Date.UTC(2025, 4, 12); // 2025-05-12
+  const end = Date.UTC(2025, 11, 31);  // 2025-12-31
+  return ts >= start && ts <= end;
+}
+
+function isLawReviewDue(nowMs = Date.now()) {
+  const dueTs = parseIsoDateUtc(LAW_META.reviewDue);
+  if (dueTs === null) return false;
+  return Number.isFinite(nowMs) && nowMs >= dueTs;
+}
+
+function parseAmountInput(raw, max = MAX_SEK) {
+  // A sign or an ambiguous grouping must never be dropped from the amount.
+  const text = String(raw ?? '').trim().replace(/^(?:SEK|kr)\s*|\s*(?:SEK|kr)$/i, '')
+    .replace(/[\u00a0\u202f]/g, ' ');
+  const match = /^([0-9]+|[0-9]{1,3}(?: [0-9]{3})+)(?:[,.]([0-9]{1,2}))?$/.exec(text)
+    || /^([0-9]{1,3}(?:,[0-9]{3})+)[.]([0-9]{1,2})$/.exec(text)
+    || /^([0-9]{1,3}(?:[.][0-9]{3})+),([0-9]{1,2})$/.exec(text);
+  if (!match) return null;
+  const ore = Number(match[1].replace(/[ ,.]/g, '')) * 100 + Number((match[2] || '').padEnd(2,'0'));
+  return ore <= max * 100 ? ore / 100 : null;
+}
+
+function clampSekToOre(val, fallbackSek = 0, maxSek = MAX_SEK) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return Math.round(fallbackSek * ORE_PER_SEK);
+  const clamped = Math.min(maxSek, Math.max(0, n));
+  return Math.round(clamped * ORE_PER_SEK);
+}
+
+function normalizeConfig(input = {}) {
+  const type = input.type === 'rut' ? 'rut' : 'rot';
+  const persons = Number(input.persons) === 2 ? 2 : 1;
+  const vatMode = input.vatMode === 'excl' ? 'excl' : 'incl';
+  const tempRot50 = Boolean(input.tempRot50);
+  const labourSek = Number.isFinite(Number(input.labourSek))
+    ? Math.min(MAX_SEK, Math.max(0, Number(input.labourSek)))
+    : 0;
+  const materialSek = Number.isFinite(Number(input.materialSek))
+    ? Math.min(MAX_SEK, Math.max(0, Number(input.materialSek)))
+    : 0;
+  const priorRotSek = Number.isFinite(Number(input.priorRotSek))
+    ? Math.min(MAX_PRIOR_SEK, Math.max(0, Number(input.priorRotSek)))
+    : 0;
+  const priorRutSek = Number.isFinite(Number(input.priorRutSek))
+    ? Math.min(MAX_PRIOR_SEK, Math.max(0, Number(input.priorRutSek)))
+    : 0;
+  const paymentDate = parseIsoDateUtc(input.paymentDate) !== null ? String(input.paymentDate).trim() : '';
+
+  return {
+    type,
+    persons,
+    vatMode,
+    tempRot50,
+    labourSek,
+    materialSek,
+    priorRotSek,
+    priorRutSek,
+    paymentDate
+  };
+}
+
+function toInclVatOre(inputOre, vatMode) {
+  if (vatMode !== 'excl') {
+    const preVatOre = Math.round((inputOre * 100) / (100 + VAT_RATE_PCT));
+    return {
+      exclOre: preVatOre,
+      vatOre: inputOre - preVatOre,
+      inclOre: inputOre
+    };
+  }
+  const vatOre = Math.round((inputOre * VAT_RATE_PCT) / 100);
+  return {
+    exclOre: inputOre,
+    vatOre,
+    inclOre: inputOre + vatOre
+  };
+}
+
+function calculateRotRut(input = {}) {
+  const cfg = normalizeConfig(input);
+  const labourInputOre = clampSekToOre(cfg.labourSek, 0, MAX_SEK);
+  const materialInputOre = clampSekToOre(cfg.materialSek, 0, MAX_SEK);
+  const priorRotOre = clampSekToOre(cfg.priorRotSek, 0, MAX_PRIOR_SEK);
+  const priorRutOre = clampSekToOre(cfg.priorRutSek, 0, MAX_PRIOR_SEK);
+
+  const labourParts = toInclVatOre(labourInputOre, cfg.vatMode);
+  const materialParts = toInclVatOre(materialInputOre, cfg.vatMode);
+
+  const labourInclOre = labourParts.inclOre;
+  const materialInclOre = materialParts.inclOre;
+  const grossExclVatOre = labourParts.exclOre + materialParts.exclOre;
+  const totalVatOre = labourParts.vatOre + materialParts.vatOre;
+  const grossTotalOre = labourInclOre + materialInclOre;
+
+  const ratePct = cfg.type === 'rut'
+    ? RUT_RATE
+    : (cfg.tempRot50 ? ROT_RATE_TEMP_2025 : ROT_RATE_STANDARD);
+
+  const rawDeductionOre = Math.round((labourInclOre * ratePct) / 100);
+
+  const maxRotCapOre = cfg.persons * ROT_CAP_SEK * ORE_PER_SEK;
+  const maxCombinedCapOre = cfg.persons * COMBINED_CAP_SEK * ORE_PER_SEK;
+
+  const priorCombinedOre = priorRotOre + priorRutOre;
+  const remainingCombinedBeforeOre = Math.max(0, maxCombinedCapOre - priorCombinedOre);
+  const remainingRotBeforeOre = Math.max(0, maxRotCapOre - priorRotOre);
+
+  const availableCapOre = cfg.type === 'rot'
+    ? Math.min(remainingCombinedBeforeOre, remainingRotBeforeOre)
+    : remainingCombinedBeforeOre;
+
+  const deductionOre = Math.min(rawDeductionOre, availableCapOre);
+  const customerPaysOre = grossTotalOre - deductionOre;
+  const capLimited = rawDeductionOre > availableCapOre;
+  const capShortfallOre = rawDeductionOre - deductionOre;
+
+  let limitReason = 'none';
+  if (capLimited) {
+    if (cfg.type === 'rot') {
+      const hitRot = remainingRotBeforeOre < rawDeductionOre;
+      const hitCombined = remainingCombinedBeforeOre < rawDeductionOre;
+      if (hitRot && hitCombined) {
+        limitReason = remainingRotBeforeOre <= remainingCombinedBeforeOre ? 'rot_subcap' : 'combined_cap';
+      } else if (hitRot) {
+        limitReason = 'rot_subcap';
+      } else {
+        limitReason = 'combined_cap';
+      }
+    } else {
+      limitReason = 'combined_cap';
+    }
+  }
+
+  const afterRotUsedOre = priorRotOre + (cfg.type === 'rot' ? deductionOre : 0);
+  const afterRutUsedOre = priorRutOre + (cfg.type === 'rut' ? deductionOre : 0);
+  const afterCombinedUsedOre = afterRotUsedOre + afterRutUsedOre;
+
+  const remainingCombinedAfterOre = Math.max(0, maxCombinedCapOre - afterCombinedUsedOre);
+  const remainingRotAfterOre = Math.max(0, maxRotCapOre - afterRotUsedOre);
+  const effectiveRotRemainingAfterOre = Math.min(remainingRotAfterOre, remainingCombinedAfterOre);
+
+  // Split deduction evenly across 1 or 2 applicants with exact remainder conservation.
+  const p1ShareOre = cfg.persons === 2 ? Math.floor(deductionOre / 2) : deductionOre;
+  const p2ShareOre = cfg.persons === 2 ? deductionOre - p1ShareOre : 0;
+
+  return {
+    config: cfg,
+    ratePct,
+    labourInclOre,
+    materialInclOre,
+    grossExclVatOre,
+    totalVatOre,
+    grossTotalOre,
+    rawDeductionOre,
+    deductionOre,
+    skatteverketPaysOre: deductionOre,
+    customerPaysOre,
+    capLimited,
+    capShortfallOre,
+    limitReason,
+    maxRotCapOre,
+    maxCombinedCapOre,
+    priorRotOre,
+    priorRutOre,
+    priorCombinedOre,
+    remainingCombinedBeforeOre,
+    remainingRotBeforeOre,
+    afterRotUsedOre,
+    afterRutUsedOre,
+    afterCombinedUsedOre,
+    remainingCombinedAfterOre,
+    remainingRotAfterOre: effectiveRotRemainingAfterOre,
+    personSharesOre: cfg.persons === 2 ? [p1ShareOre, p2ShareOre] : [p1ShareOre]
+  };
+}
+
+if (typeof module !== 'undefined') {
+  module.exports = {
+    LAW_META,
+    ORE_PER_SEK,
+    ROT_RATE_STANDARD,
+    ROT_RATE_TEMP_2025,
+    RUT_RATE,
+    ROT_CAP_SEK,
+    COMBINED_CAP_SEK,
+    VAT_RATE_PCT,
+    MAX_SEK,
+    MAX_PRIOR_SEK,
+    parseIsoDateUtc,
+    isTempRot50Date,
+    isLawReviewDue,
+    parseAmountInput,
+    clampSekToOre,
+    normalizeConfig,
+    calculateRotRut
+  };
+}
+</script>
+<script>
+'use strict';
+
+const el = id => document.getElementById(id);
+const storageKey = 'se-rot-rut.language';
+const stateKey = 'se-rot-rut.state.v1';
+const language = el('language');
+const dialog = document.querySelector('dialog');
+const toast = el('toast');
+const toastText = el('toastText');
+const undoBtn = el('undoBtn');
+
+const SAMPLE_STATE = Object.freeze({
+  type: 'rot',
+  persons: 1,
+  vatMode: 'incl',
+  tempRot50: false,
+  labourSek: 40000,
+  materialSek: 10000,
+  priorRotSek: 0,
+  priorRutSek: 0,
+  paymentDate: '',
+  contractor: '',
+  customer: '',
+  property: '',
+  invoiceRef: ''
+});
+
+const EMPTY_STATE = Object.freeze({
+  type: 'rot',
+  persons: 1,
+  vatMode: 'incl',
+  tempRot50: false,
+  labourSek: 0,
+  materialSek: 0,
+  priorRotSek: 0,
+  priorRutSek: 0,
+  paymentDate: '',
+  contractor: '',
+  customer: '',
+  property: '',
+  invoiceRef: ''
+});
+
+let state = loadState();
+let undoSnapshot = null;
+let toastTimer = 0;
+
+function isUpdateBusy() {
+  return Boolean(undoSnapshot);
+}
+
+function showToast(message, options = {}) {
+  if (!toast || !toastText) return;
+  const durationMs = options.durationMs ?? (options.canUndo ? 4500 : 1800);
+  clearTimeout(toastTimer);
+  toastText.textContent = String(message ?? '');
+  if (undoBtn) {
+    undoBtn.hidden = !options.canUndo;
+  }
+  if (typeof toast.showPopover === 'function') {
+    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    try { toast.showPopover(); } catch {}
+  }
+  toast.classList.add('show');
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+    if (undoBtn) undoBtn.hidden = true;
+    undoSnapshot = null;
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  }, durationMs);
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('archive:se-rot-rut:v003:' + stateKey);
+    if (!raw) return { ...SAMPLE_STATE };
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return { ...SAMPLE_STATE };
+    const norm = normalizeConfig(parsed);
+    return {
+      ...norm,
+      invalidDrafts: Object.fromEntries(Object.entries(parsed.invalidDrafts || {}).filter(([key, value]) =>
+        ['labour','material','priorRot','priorRut'].includes(key) && typeof value === 'string' &&
+        parseAmountInput(value, amountLimit(key)) === null)),
+      contractor: typeof parsed.contractor === 'string' ? parsed.contractor.slice(0, 120) : '',
+      customer: typeof parsed.customer === 'string' ? parsed.customer.slice(0, 120) : '',
+      property: typeof parsed.property === 'string' ? parsed.property.slice(0, 120) : '',
+      invoiceRef: typeof parsed.invoiceRef === 'string' ? parsed.invoiceRef.slice(0, 60) : ''
+    };
+  } catch {
+    return { ...SAMPLE_STATE };
+  }
+}
+
+function saveState() {
+  try {
+    localStorage.setItem('archive:se-rot-rut:v003:' + stateKey, JSON.stringify({ ...state, schemaVersion: 1 }));
+  } catch {}
+}
+
+let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
+try { choice ||= matchLanguage(localStorage.getItem('archive:se-rot-rut:v003:' + storageKey)); } catch {}
+el('version').textContent = RELEASE;
+language.add(new Option('', 'auto'));
+for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name, code));
+
+function currentLang() {
+  return choice || detectLanguage(navigator.languages, navigator.language);
+}
+
+function formatSekFromOre(ore, code) {
+  const sek = ore / ORE_PER_SEK;
+  const hasDecimals = ore % ORE_PER_SEK !== 0;
+  const locale = code === 'sv' ? 'sv-SE' : 'en-GB';
+  const formatted = sek.toLocaleString(locale, {
+    minimumFractionDigits: hasDecimals ? 2 : 0,
+    maximumFractionDigits: 2
+  });
+  return formatted + ' kr';
+}
+
+const moneyFields = ['labour','material','priorRot','priorRut'];
+function amountLimit(key) {
+  return key.startsWith('prior') ? MAX_PRIOR_SEK : MAX_SEK;
+}
+
+function formatInputValue(num) {
+  if (!num) return '0';
+  return String(Math.round(num * 100) / 100);
+}
+
+function tpl(str, vars) {
+  return String(str).replace(/\{(\w+)\}/g, (_, k) => (Object.hasOwn(vars, k) ? vars[k] : ''));
+}
+
+function syncInputsFromState() {
+  el('labourInput').value = formatInputValue(state.labourSek);
+  el('materialInput').value = formatInputValue(state.materialSek);
+  el('priorRotInput').value = state.priorRotSek ? formatInputValue(state.priorRotSek) : '0';
+  el('priorRutInput').value = state.priorRutSek ? formatInputValue(state.priorRutSek) : '0';
+  for (const [key,value] of Object.entries(state.invalidDrafts || {})) el(key+'Input').value = value;
+  el('tempRot50Toggle').checked = Boolean(state.tempRot50);
+  el('paymentDateInput').value = state.paymentDate || '';
+  el('contractorInput').value = state.contractor || '';
+  el('customerInput').value = state.customer || '';
+  el('propertyInput').value = state.property || '';
+  el('invoiceRefInput').value = state.invoiceRef || '';
+}
+
+function render() {
+  const code = currentLang();
+  const t = messages[code];
+  const res = calculateRotRut(state);
+  const typeLabel = res.config.type === 'rut' ? 'RUT' : 'ROT';
+
+  // Law reviewDue yellow banner (R130/R196) — warns when past reviewDue while keeping calculator open.
+  const reviewBanner = el('lawReviewBanner');
+  if (reviewBanner) {
+    reviewBanner.hidden = !isLawReviewDue();
+  }
+
+  // Segmented buttons pressed states
+  el('typeRotBtn').setAttribute('aria-pressed', String(state.type === 'rot'));
+  el('typeRutBtn').setAttribute('aria-pressed', String(state.type === 'rut'));
+  el('persons1Btn').setAttribute('aria-pressed', String(state.persons === 1));
+  el('persons2Btn').setAttribute('aria-pressed', String(state.persons === 2));
+  el('vatInclBtn').setAttribute('aria-pressed', String(state.vatMode === 'incl'));
+  el('vatExclBtn').setAttribute('aria-pressed', String(state.vatMode === 'excl'));
+
+  // Update ROT card title if temp 50% is toggled
+  el('typeRotTitle').textContent = state.tempRot50 ? t.typeRotTitleTemp : t.typeRotTitle;
+
+  // Date window hint
+  const dateHint = el('tempDateHint');
+  dateHint.hidden = !isTempRot50Date(state.paymentDate);
+
+  const drafts = state.invalidDrafts || {};
+  const blocked = Object.keys(drafts).length > 0;
+  for (const key of moneyFields) {
+    const bad = Object.hasOwn(drafts,key);
+    const hint = el(key+'Error');
+    el(key+'Input').setAttribute('aria-invalid',String(bad));
+    hint.hidden = !bad;
+    hint.textContent = tpl(t.amountError, {max: amountLimit(key)});
+  }
+  el('copySummaryBtn').disabled = el('printBtn').disabled = blocked;
+  el('printSheet').hidden = blocked;
+  if (blocked) {
+    for (const id of ['heroDeductionBadge','heroSubNote','bdGrossVal','bdDedVal','bdCustVal','mobileCustomerPays',
+      'mobileDeductionChip','mobileCapLeft','capCombinedMeta','capRotMeta','capCombinedRem','capRotRem','ratePill']) {
+      el(id).textContent = '—';
+    }
+    for (const node of document.querySelectorAll('[id^="cap"][id$="Bar"]')) node.style.width = '0%';
+    el('heroCustomerPays').textContent = t.paused;
+    el('capWarning').hidden = true;
+    return;
+  }
+  // Hero & breakdown
+  const custText = formatSekFromOre(res.customerPaysOre, code);
+  const dedText = formatSekFromOre(res.deductionOre, code);
+  const grossText = formatSekFromOre(res.grossTotalOre, code);
+
+  const pctSign = code === 'sv' ? ' %' : '%';
+  el('ratePill').textContent = `${typeLabel} ${res.ratePct}${pctSign}` + (state.persons === 2 ? ' · 2×' : '');
+  el('heroCustomerPays').textContent = custText;
+  el('heroDeductionBadge').textContent = tpl(t.heroDeductionBadge, {
+    type: typeLabel,
+    rate: String(res.ratePct),
+    deduction: '−' + dedText
+  });
+
+  const subParts = [];
+  if (state.vatMode === 'excl') {
+    subParts.push(tpl(t.heroVatConverted, {
+      gross: grossText,
+      vat: formatSekFromOre(res.totalVatOre, code)
+    }));
+  }
+  if (state.persons === 2 && res.deductionOre > 0) {
+    subParts.push(tpl(t.heroSplitNote, {
+      p1: formatSekFromOre(res.personSharesOre[0], code),
+      p2: formatSekFromOre(res.personSharesOre[1], code)
+    }));
+  }
+  const subNode = el('heroSubNote');
+  if (subParts.length) {
+    subNode.textContent = subParts.join(' · ');
+    subNode.hidden = false;
+  } else {
+    subNode.hidden = true;
+  }
+
+  el('bdGrossVal').textContent = grossText;
+  el('bdDedVal').textContent = dedText;
+  el('bdCustVal').textContent = custText;
+
+  // Mobile sticky live summary
+  el('mobileCustomerPays').textContent = custText;
+  el('mobileDeductionChip').textContent = `${typeLabel} −${dedText}`;
+  el('mobileCapLeft').textContent = formatSekFromOre(res.remainingCombinedAfterOre, code);
+
+  // Cap gauges
+  const priorCombPct = Math.min(100, (res.priorCombinedOre / res.maxCombinedCapOre) * 100);
+  const curCombPct = Math.min(100 - priorCombPct, ((res.afterCombinedUsedOre - res.priorCombinedOre) / res.maxCombinedCapOre) * 100);
+  el('capCombinedMeta').textContent = `${formatSekFromOre(res.afterCombinedUsedOre, code)} / ${formatSekFromOre(res.maxCombinedCapOre, code)}`;
+  el('capCombinedPriorBar').style.width = priorCombPct.toFixed(2) + '%';
+  el('capCombinedCurBar').style.width = curCombPct.toFixed(2) + '%';
+  el('capCombinedCurBar').parentElement.classList.toggle('is-capped', res.capLimited && res.limitReason === 'combined_cap');
+  el('capCombinedRem').textContent = tpl(t.capRemaining, {
+    rem: formatSekFromOre(res.remainingCombinedAfterOre, code)
+  });
+
+  const capRotRow = el('capRotRow');
+  capRotRow.hidden = state.type !== 'rot';
+  const priorRotPct = Math.min(100, (res.priorRotOre / res.maxRotCapOre) * 100);
+  const curRotPct = Math.min(100 - priorRotPct, ((res.afterRotUsedOre - res.priorRotOre) / res.maxRotCapOre) * 100);
+  el('capRotMeta').textContent = `${formatSekFromOre(res.afterRotUsedOre, code)} / ${formatSekFromOre(res.maxRotCapOre, code)}`;
+  el('capRotPriorBar').style.width = priorRotPct.toFixed(2) + '%';
+  el('capRotCurBar').style.width = curRotPct.toFixed(2) + '%';
+  el('capRotCurBar').parentElement.classList.toggle('is-capped', res.capLimited && res.limitReason === 'rot_subcap');
+  el('capRotRem').textContent = tpl(t.capRemaining, {
+    rem: formatSekFromOre(res.remainingRotAfterOre, code)
+  });
+
+  const capWarn = el('capWarning');
+  if (res.capLimited) {
+    const capText = formatSekFromOre(res.limitReason === 'rot_subcap' ? res.maxRotCapOre : res.maxCombinedCapOre, code);
+    const shortText = formatSekFromOre(res.capShortfallOre, code);
+    capWarn.textContent = tpl(res.limitReason === 'rot_subcap' ? t.capWarnRot : t.capWarnCombined, {
+      cap: capText,
+      short: shortText
+    });
+    capWarn.hidden = false;
+  } else {
+    capWarn.hidden = true;
+  }
+
+  // Render A4 Print Sheet
+  renderPrintSheet(res, t, code, typeLabel);
+}
+
+function addPrintRow(tbody, label, excl, vat, incl, cls = '') {
+  const tr = document.createElement('tr');
+  if (cls) tr.className = cls;
+  const cells = [label, excl, vat, incl];
+  cells.forEach((val, idx) => {
+    const td = document.createElement('td');
+    if (idx > 0) td.className = 'num';
+    td.textContent = val;
+    tr.append(td);
+  });
+  tbody.append(tr);
+}
+
+function renderPrintSheet(res, t, code, typeLabel) {
+  const metaList = el('printMetaList');
+  metaList.textContent = '';
+  const metaPairs = [
+    [t.printType, `${typeLabel} (${res.ratePct}%) · ${state.persons} pers`],
+    [t.printPayDate, state.paymentDate || LAW_META.taxYear],
+    [t.printContractor, state.contractor.trim()],
+    [t.printCustomer, state.customer.trim()],
+    [t.printProperty, state.property.trim()],
+    [t.printRef, state.invoiceRef.trim()]
+  ].filter(([, val]) => Boolean(val));
+
+  for (const [k, v] of metaPairs) {
+    const wrap = document.createElement('div');
+    const dt = document.createElement('dt');
+    const dd = document.createElement('dd');
+    dt.textContent = k;
+    dd.textContent = v;
+    wrap.append(dt, dd);
+    metaList.append(wrap);
+  }
+
+  const tbody = el('printBody');
+  tbody.textContent = '';
+  const labourExcl = Math.round((res.labourInclOre * 100) / (100 + VAT_RATE_PCT));
+  const labourVat = res.labourInclOre - labourExcl;
+  const matExcl = Math.round((res.materialInclOre * 100) / (100 + VAT_RATE_PCT));
+  const matVat = res.materialInclOre - matExcl;
+
+  addPrintRow(tbody, t.printRowLabour, formatSekFromOre(labourExcl, code), formatSekFromOre(labourVat, code), formatSekFromOre(res.labourInclOre, code));
+  addPrintRow(tbody, t.printRowMaterial, formatSekFromOre(matExcl, code), formatSekFromOre(matVat, code), formatSekFromOre(res.materialInclOre, code));
+  addPrintRow(tbody, t.printRowGross, formatSekFromOre(res.grossExclVatOre, code), formatSekFromOre(res.totalVatOre, code), formatSekFromOre(res.grossTotalOre, code), 'is-total');
+  addPrintRow(tbody, tpl(t.printRowDed, { type: typeLabel, rate: String(res.ratePct) }), '—', '—', '−' + formatSekFromOre(res.deductionOre, code), 'is-ded');
+  addPrintRow(tbody, t.printRowDue, '—', '—', formatSekFromOre(res.customerPaysOre, code), 'is-due');
+
+  const splitNode = el('printSplitNote');
+  if (state.persons === 2 && res.deductionOre > 0) {
+    splitNode.textContent = `${tpl(t.printSplitRow, { n: '2' })}: ${formatSekFromOre(res.personSharesOre[0], code)} + ${formatSekFromOre(res.personSharesOre[1], code)}`;
+    splitNode.hidden = false;
+  } else {
+    splitNode.hidden = true;
+  }
+}
+
+function translate() {
+  const code = currentLang();
+  const t = messages[code];
+  document.documentElement.lang = code;
+  document.documentElement.dir = 'ltr';
+  document.title = t.docTitle;
+  language.options[0].textContent = t.auto;
+  language.value = choice || 'auto';
+  for (const id of ['language', 'help', 'close']) {
+    const node = el(id);
+    if (node) node.setAttribute('aria-label', t[id]);
+  }
+  for (const node of document.querySelectorAll('[data-text]')) {
+    const key = node.dataset.text;
+    if (Object.hasOwn(t, key)) node.textContent = t[key];
+  }
+  const moreApps = el('moreApps');
+  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+  const fb = el('feedback');
+  if (fb) {
+    const ver = typeof RELEASE === 'string' ? RELEASE : '';
+    const params = new URLSearchParams({ app: 'se-rot-rut', v: ver, lang: code });
+    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  }
+  render();
+}
+
+function switchTab(activeId) {
+  const isCalc = activeId === 'tabCalc';
+  el('tabCalc').setAttribute('aria-selected', String(isCalc));
+  el('tabQuota').setAttribute('aria-selected', String(!isCalc));
+  el('panelCalc').classList.toggle('is-active', isCalc);
+  el('panelQuota').classList.toggle('is-active', !isCalc);
+}
+
+el('tabCalc').onclick = () => switchTab('tabCalc');
+el('tabQuota').onclick = () => switchTab('tabQuota');
+
+el('typeRotBtn').onclick = () => {
+  state.type = 'rot';
+  saveState();
+  render();
+};
+el('typeRutBtn').onclick = () => {
+  state.type = 'rut';
+  saveState();
+  render();
+};
+el('persons1Btn').onclick = () => {
+  state.persons = 1;
+  saveState();
+  render();
+};
+el('persons2Btn').onclick = () => {
+  state.persons = 2;
+  saveState();
+  render();
+};
+el('vatInclBtn').onclick = () => {
+  state.vatMode = 'incl';
+  saveState();
+  render();
+};
+el('vatExclBtn').onclick = () => {
+  state.vatMode = 'excl';
+  saveState();
+  render();
+};
+
+for (const key of moneyFields) {
+  const input = el(key + 'Input');
+  input.addEventListener('input', () => {
+    const value = parseAmountInput(input.value, amountLimit(key));
+    const drafts = { ...state.invalidDrafts };
+    if (value === null) drafts[key] = input.value;
+    else {
+      delete drafts[key];
+      state[key + 'Sek'] = value;
+    }
+    state.invalidDrafts = drafts;
+    saveState();
+    render();
+  });
+}
+
+for (const btn of document.querySelectorAll('.preset-btn')) {
+  btn.addEventListener('click', () => {
+    const val = Number(btn.dataset.preset);
+    if (!Number.isFinite(val)) return;
+    state.labourSek = val;
+    state.invalidDrafts = { ...state.invalidDrafts };
+    delete state.invalidDrafts.labour;
+    el('labourInput').value = formatInputValue(val);
+    saveState();
+    render();
+  });
+}
+
+el('tempRot50Toggle').addEventListener('change', e => {
+  state.tempRot50 = Boolean(e.target.checked);
+  saveState();
+  render();
+});
+
+el('paymentDateInput').addEventListener('change', e => {
+  const val = e.target.value;
+  state.paymentDate = parseIsoDateUtc(val) !== null ? val : '';
+  if (state.paymentDate) {
+    state.tempRot50 = isTempRot50Date(state.paymentDate);
+    el('tempRot50Toggle').checked = state.tempRot50;
+  }
+  saveState();
+  render();
+});
+
+for (const [id, key] of [
+  ['contractorInput', 'contractor'],
+  ['customerInput', 'customer'],
+  ['propertyInput', 'property'],
+  ['invoiceRefInput', 'invoiceRef']
+]) {
+  el(id).addEventListener('input', e => {
+    state[key] = e.target.value;
+    saveState();
+    render();
+  });
+}
+
+el('loadSampleBtn').onclick = () => {
+  undoSnapshot = { ...state };
+  state = { ...SAMPLE_STATE };
+  syncInputsFromState();
+  saveState();
+  render();
+  showToast(messages[currentLang()].sampleLoaded, { canUndo: true });
+};
+
+el('resetBtn').onclick = () => {
+  undoSnapshot = { ...state };
+  state = { ...EMPTY_STATE };
+  syncInputsFromState();
+  saveState();
+  render();
+  showToast(messages[currentLang()].resetDone, { canUndo: true });
+};
+
+el('resetAllBtn').onclick = () => {
+  undoSnapshot = { ...state };
+  state = { ...EMPTY_STATE };
+  try { localStorage.removeItem('archive:se-rot-rut:v003:' + stateKey); } catch {}
+  syncInputsFromState();
+  render();
+  const row = el('dialogUndoRow');
+  if (row) row.hidden = false;
+};
+
+el('dialogUndoBtn').onclick = () => {
+  if (!undoSnapshot) return;
+  state = { ...undoSnapshot };
+  undoSnapshot = null;
+  syncInputsFromState();
+  saveState();
+  render();
+  const row = el('dialogUndoRow');
+  if (row) row.hidden = true;
+};
+
+dialog.addEventListener('close', () => {
+  const row = el('dialogUndoRow');
+  if (row) row.hidden = true;
+  undoSnapshot = null;
+});
+
+if (undoBtn) {
+  undoBtn.onclick = () => {
+    if (!undoSnapshot) return;
+    state = { ...undoSnapshot };
+    undoSnapshot = null;
+    syncInputsFromState();
+    saveState();
+    render();
+    toast.classList.remove('show');
+    if (typeof toast.hidePopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+    }
+  };
+}
+
+async function copyText(text) {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.append(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    area.remove();
+    return Boolean(ok);
+  } catch {
+    return false;
+  }
+}
+
+el('copySummaryBtn').onclick = async () => {
+  const code = currentLang();
+  const t = messages[code];
+  const res = calculateRotRut(state);
+  const typeLabel = res.config.type === 'rut' ? 'RUT' : 'ROT';
+  const summary = tpl(t.summaryTemplate, {
+    type: typeLabel,
+    rate: String(res.ratePct),
+    persons: String(state.persons),
+    labour: formatSekFromOre(res.labourInclOre, code),
+    material: formatSekFromOre(res.materialInclOre, code),
+    gross: formatSekFromOre(res.grossTotalOre, code),
+    deduction: formatSekFromOre(res.deductionOre, code),
+    customer: formatSekFromOre(res.customerPaysOre, code),
+    remCombined: formatSekFromOre(res.remainingCombinedAfterOre, code)
+  });
+  const ok = await copyText(summary);
+  showToast(ok ? t.copied : t.copyFailed);
+};
+
+el('printBtn').onclick = () => {
+  render();
+  if (typeof window.print === 'function') window.print();
+};
+
+language.onchange = () => {
+  choice = matchLanguage(language.value);
+  try {
+    if (choice) localStorage.setItem('archive:se-rot-rut:v003:' + storageKey, choice);
+    else localStorage.removeItem('archive:se-rot-rut:v003:' + storageKey);
+  } catch {}
+  if (location.protocol !== 'file:') {
+    const url = new URL(location.href);
+    url.searchParams.delete('lang');
+    history.replaceState(null, '', url);
+  }
+  translate();
+};
+
+window.addEventListener('languagechange', () => {
+  if (!choice) translate();
+});
+
+el('help').onclick = () => dialog.showModal();
+
+const shareBtn = el('share');
+if (shareBtn) {
+  shareBtn.onclick = async () => {
+    const code = currentLang();
+    const t = messages[code];
+    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
+    const title = document.title;
+    const summary = url ? `${title} — ${url}` : title;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(url ? { title, text: title, url } : { title, text: title });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    const ok = await copyText(summary);
+    showToast(ok ? t.shareCopied : t.shareFailed);
+  };
+}
+
+syncInputsFromState();
+translate();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'se-rot-rut-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>

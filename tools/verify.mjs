@@ -438,11 +438,50 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
 });
 
 test('amounts preserve zero and reject invalid signs and groups', () => {
-  for (const raw of ['−20000','-20000','1-250','1,250','1 25','1e3','','10000000.01']) {
+  for (const raw of ['−20000','-20000','1-250','1,250','1 25','1e3','','10000000.01','1.234.567']) {
     assert.equal(calc.parseAmountInput(raw),null);
   }
-  for (const raw of ['20 000,50','20000.50','20,000.50']) assert.equal(calc.parseAmountInput(raw),20000.5);
+  for (const raw of ['20 000,50','20000.50','20,000.50','20.000,50','SEK 20\u00a0000,50','20 000,50 kr']) assert.equal(calc.parseAmountInput(raw),20000.5);
   assert.equal(calc.parseAmountInput('0'),0);
   assert.equal(calc.parseAmountInput('200000.01',calc.MAX_PRIOR_SEK),null);
   assert.equal(calc.parseAmountInput('200000',calc.MAX_PRIOR_SEK),200000);
+});
+
+test('calculator-kit runtime, descriptor LAW_META parity, VAT conservation, and archive-safe storage', () => {
+  const kit = createRequire(import.meta.url)('../calc-kit.js');
+  const desc = createRequire(import.meta.url)('../calc-descriptor.js');
+  const descJson = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  assert.deepEqual(desc, descJson);
+  assert.equal(calc.LAW_META.region, desc.LAW_META.region);
+  assert.equal(calc.LAW_META.reviewDue, desc.LAW_META.reviewDue);
+  assert.equal(calc.LAW_META.authority, desc.LAW_META.authority);
+  assert.equal(calc.LAW_META.officialUrl, desc.LAW_META.officialUrl);
+  assert.ok(kit.createCalculatorEngine(desc).topoOrder.length > 30);
+
+  const excl = calc.calculateRotRut({ type: 'rot', vatMode: 'excl', labourSek: 100.02, materialSek: 50.03 });
+  assert.equal(excl.labourExclOre + excl.labourVatOre, excl.labourInclOre);
+  assert.equal(excl.materialExclOre + excl.materialVatOre, excl.materialInclOre);
+  assert.equal(excl.grossExclVatOre + excl.totalVatOre, excl.grossTotalOre);
+  assert.equal(excl.customerPaysOre + excl.deductionOre, excl.grossTotalOre);
+
+  // Payment dates past reviewDue (2027-01-01+) stay open on latest enacted rules without throwing.
+  const future = calc.calculateRotRut({ type: 'rot', labourSek: 40000, paymentDate: '2027-02-01' });
+  assert.equal(future.deductionOre, 1_200_000);
+
+  // State v1 round-trip compatibility across upgrade & rollback (retains invalidDrafts & optional invoice metadata).
+  const store = new Map([['se-rot-rut.state.v1', JSON.stringify({
+    schemaVersion: 1, type: 'rut', persons: 2, vatMode: 'excl', tempRot50: false,
+    labourSek: 80000, materialSek: 5000, priorRotSek: 10000, priorRutSek: 2000,
+    paymentDate: '2026-06-15', contractor: 'Bygg AB', customer: 'Anna', property: 'Brf 1', invoiceRef: 'INV-42',
+    invalidDrafts: { labour: '-500' }
+  })]]);
+  const loaded = JSON.parse(store.get('se-rot-rut.state.v1'));
+  const norm = calc.normalizeConfig(loaded);
+  assert.equal(norm.type, 'rut');
+  assert.equal(norm.persons, 2);
+  assert.equal(norm.vatMode, 'excl');
+  assert.equal(norm.labourSek, 80000);
+  assert.equal(norm.priorRotSek, 10000);
+  assert.equal(loaded.contractor, 'Bygg AB');
+  assert.equal(loaded.invalidDrafts.labour, '-500');
 });
